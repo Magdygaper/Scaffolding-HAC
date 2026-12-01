@@ -8,13 +8,13 @@
 var framed=false;try{framed=window.top!==window.self}catch(e){framed=true}
 var demo=/[?&]demo\b/.test(location.search);
 var bad=framed||(location.protocol==='file:'?!demo:ALLOWED_HOSTS.indexOf(location.hostname)<0);
-if(bad){window.__HAC_BLOCKED=true;document.documentElement.innerHTML='<head><meta charset="utf-8"><title>HAC \u00b7 PMV</title></head><body style="margin:0;background:#0d1117;color:#e6edf3;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center"><div style="max-width:420px;padding:32px"><div style="color:#f0a500;letter-spacing:3px;font-size:12px;margin-bottom:10px">HAC \u00b7 PMV</div><h2 style="margin:0 0 12px">Please open the official portal link</h2><p style="color:#8b949e;line-height:1.6">This page cannot run from a saved copy.<br>\u0645\u0646 \u0641\u0636\u0644\u0643 \u0627\u0641\u062a\u062d \u0627\u0644\u0623\u062f\u0627\u0629 \u0645\u0646 \u0627\u0644\u0631\u0627\u0628\u0637 \u0627\u0644\u0631\u0633\u0645\u064a.</p></div></body>';try{window.stop()}catch(e){}}})();
+if(bad){window.__HAC_BLOCKED=true;document.documentElement.innerHTML='<head><meta charset="utf-8"><title>HAC \u00b7 SFD</title></head><body style="margin:0;background:#0d1117;color:#e6edf3;font-family:Arial,sans-serif;display:flex;align-items:center;justify-content:center;min-height:100vh;text-align:center"><div style="max-width:420px;padding:32px"><div style="color:#f0a500;letter-spacing:3px;font-size:12px;margin-bottom:10px">HAC \u00b7 SFD</div><h2 style="margin:0 0 12px">Please open the official portal link</h2><p style="color:#8b949e;line-height:1.6">This page cannot run from a saved copy.<br>\u0645\u0646 \u0641\u0636\u0644\u0643 \u0627\u0641\u062a\u062d \u0627\u0644\u0623\u062f\u0627\u0629 \u0645\u0646 \u0627\u0644\u0631\u0627\u0628\u0637 \u0627\u0644\u0631\u0633\u0645\u064a.</p></div></body>';try{window.stop()}catch(e){}}})();
 </script>
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://www.gstatic.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' blob: data: https://*.googleapis.com https://*.firebaseio.com wss://*.firebaseio.com https://*.cloudfunctions.net https://*.run.app; frame-src https://*.firebaseapp.com; worker-src blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>HAC · PMV — Workflow & Agent (Live)</title>
+<title>HAC · SFD — Workflow & Agent (Live)</title>
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@700;800;900&family=Tajawal:wght@400;500;700;800&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -526,7 +526,7 @@ body.is-viewer #pgsel,body.is-proj #pgsel{display:none}
 
 <header class="top">
   <div class="mark"><b>HAC</b></div>
-  <div class="bt"><b>Work<i>flow</i> + Agent</b></div>
+  <div class="bt"><b>Work<i>flow</i> + Agent</b><small>SFD · STEEL FORMWORK</small></div>
   <div class="seg" id="modes">
     <button class="on" data-m="dash">Dashboard</button><button data-m="board">Workflow</button><button data-m="bal">الأرصدة</button><button data-m="reg">PR Register</button><button data-m="mv">Movements</button><button data-m="ven">الموردين</button><button data-m="save">توفير</button><button data-m="qual">جودة البيانات</button><button data-m="audit">السجل</button>
   </div>
@@ -539,6 +539,8 @@ body.is-viewer #pgsel,body.is-proj #pgsel{display:none}
     <button class="role" id="role" onclick="toggleMenu(event)" title="الحساب">—</button>
     <div class="menu" id="acctMenu">
       <div class="mi" id="acctEmail"></div>
+      <button class="mb" onclick="openSet();toggleMenu()">⚙ إعدادات الشدة المعدنية</button>
+      <button class="mb" id="bkBtn" onclick="backupJson();toggleMenu()">⬇ نسخة احتياطية JSON</button>
       <button class="mb" onclick="restart();toggleMenu()">↻ إعادة الاستماع</button>
       <button class="mb dg" id="out" style="display:none" onclick="logout()">⎋ خروج</button>
     </div>
@@ -546,7 +548,7 @@ body.is-viewer #pgsel,body.is-proj #pgsel{display:none}
 </header>
 
 <div id="login"><div class="lb">
-  <div style="font:700 12px 'JetBrains Mono';color:var(--ac);letter-spacing:2px;margin-bottom:6px">HAC · PMV</div>
+  <div style="font:700 12px 'JetBrains Mono';color:var(--ac);letter-spacing:2px;margin-bottom:6px">HAC · SFD</div>
   <h3 style="font:900 17px Cairo;margin-bottom:14px">تسجيل الدخول</h3>
   <div style="margin-bottom:9px"><input id="em" placeholder="البريد" autocomplete="username"></div>
   <div style="margin-bottom:9px"><input id="pw" type="password" placeholder="كلمة السر" onkeydown="if(event.key==='Enter')signIn()"></div>
@@ -699,7 +701,7 @@ const ALLOW={tbd:['decided'],decided:['po','part'],po:['part'],part:['full'],ful
 function setConn(c,t,s){const e=$('conn');e.className='chip '+c;$('ct').textContent=c==='live'?'لحظي':t;$('cs').textContent=s;e.title=t+' · '+s}
 let ROLEU=null;
 function applyRole(){if(MYPROJ)PSEL=MYPROJ;{const ae=$('acctEmail');if(ae)ae.textContent=(au.currentUser||{}).email||''}const r=$('role');r.textContent=ISADMIN?'Admin':MYPROJ?MYPROJ:'View only';r.className='role '+(ISADMIN?'admin':MYPROJ?'proj':'');document.body.classList.toggle('is-viewer',RO);document.body.classList.toggle('is-proj',!!MYPROJ);document.body.classList.toggle('is-noexp',!ISADMIN);
- $('newBtn').disabled=!canCreatePR();$('docBtn').disabled=!ISADMIN}
+ $('newBtn').disabled=!canCreatePR();$('docBtn').disabled=!ISADMIN;{const bk=$('bkBtn');if(bk)bk.style.display=ISADMIN?'':'none'}}
 au.onAuthStateChanged(async u=>{
  if(!u){if(ROLEU){ROLEU();ROLEU=null}stopPresence();stopAll();$('login').style.display='grid';$('out').style.display='none';$('role').textContent='—';$('role').className='role';setConn('wait','محتاج دخول','sign in');return}
  $('login').style.display='none';$('out').style.display='inline-flex';
@@ -848,27 +850,29 @@ function drawBal(){const m={};Object.values(LN).filter(l=>inScope(l.project)).fo
   <div style="margin-top:9px;padding-top:8px;border-top:1px solid var(--bd);display:flex;gap:8px;align-items:center">
   <b style="font:800 18px 'JetBrains Mono';color:${x.on?'var(--gr)':'var(--dim)'}">${N(x.on)}</b><small style="flex:1;color:var(--dim);font-size:12px">بالموقع الآن<br>${x.price?'قيمة '+N(x.on*x.price)+' EGP':'سعر غير مسجل'}</small>
   <button class="btn sm" onclick="ask(${Q('كام '+x.code+' عندنا؟')})">اسأل</button></div></div>`}).join('')}
-let CUR=[],CURH=[];
+let CUR=[],CURH=[],CURK=[];
 function drawReg(){const ix=idxDL(),rows=filtPR().map(r=>{const rq=r.al.reduce((a,l)=>a+l.qty,0),dl=r.al.reduce((a,l)=>a+l.dl,0),rt=r.al.reduce((a,l)=>a+l.rt,0),on=r.al.reduce((a,l)=>a+l.on,0);
  const sh=r.al.reduce((a,l)=>a+(lcl(r.p,l,'D')?0:l.left),0),val=r.al.reduce((a,l)=>a+l.qty*l.price*l.mo,0);
  return{no:r.p.no,date:r.p.date,project:r.p.project,od:r.p.od||'',stage:STAGES.find(s=>s.id===r.st).ar,rq,dl,rt,on,sh,val,st:r.p.closed?'Closed':'Active',id:r.p.id}}).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  CUR=rows;CURH=['PR','Date','Project','OD','Stage','Requested','Delivered','Returned','OnSite','Shortage','ValueEGP','Status'];
+ CURK=['no','date','project','od','stage','rq','dl','rt','on','sh','val','st'];
  if(!rows.length){$('reg').innerHTML='<div class="empty"><b>مفيش نتايج</b></div>';return}
  $('reg').innerHTML=`<table><tr>${CURH.map((h,i)=>`<th class="${i>4&&i<11?'n':''}">${h}</th>`).join('')}</tr>${rows.map(r=>`<tr class="cl" onclick="openPR(${Q(r.id)})"><td><b>${E(r.no)}</b></td><td>${D(r.date)}</td><td>${E(r.project)}</td><td>${E(r.od)}</td><td>${E(r.stage)}</td><td class="n">${N(r.rq)}</td><td class="n">${N(r.dl)}</td><td class="n">${N(r.rt)}</td><td class="n">${N(r.on)}</td><td class="n" style="color:${r.sh?'var(--rd)':'var(--mu)'}">${N(r.sh)}</td><td class="n">${N(r.val)}</td><td><span class="tg ${r.st==='Closed'?'Closed':'Owned'}">${r.st}</span></td></tr>`).join('')}
  <tr class="t"><td colspan="5">Total (${rows.length})</td><td class="n">${N(rows.reduce((a,r)=>a+r.rq,0))}</td><td class="n">${N(rows.reduce((a,r)=>a+r.dl,0))}</td><td class="n">${N(rows.reduce((a,r)=>a+r.rt,0))}</td><td class="n">${N(rows.reduce((a,r)=>a+r.on,0))}</td><td class="n">${N(rows.reduce((a,r)=>a+r.sh,0))}</td><td class="n">${N(rows.reduce((a,r)=>a+r.val,0))}</td><td></td></tr></table>`}
 function drawMv(){const rows=Object.values(DL).map(l=>({...l,d:DOC[l.doc]||{}})).filter(l=>l.d.type&&inScope(projOf(l.d)||l.d.from)&&(!QS||[l.d.no,l.d.ref,l.code,l.name,l.d.from,l.d.to].map(x=>x||'').join(' ').toLowerCase().includes(QS.toLowerCase()))).sort((a,b)=>(b.d.date||'').localeCompare(a.d.date||''));
  CUR=rows.map(l=>({date:l.d.date,doc:l.d.no,type:TY[l.d.type],from:l.d.from,to:l.d.to,ref:l.d.ref,code:l.code,name:l.name,qty:l.qty,vendor:l.d.vendor||''}));
  CURH=['Date','Doc','Type','From','To','Ref','Code','Item','Qty','Vendor'];
+ CURK=['date','doc','type','from','to','ref','code','name','qty','vendor'];
  if(!rows.length){$('mv').innerHTML='<div class="empty"><b>مفيش حركات</b>بتيجي من fs_doc + fs_dline</div>';return}
  $('mv').innerHTML=`<table><tr>${CURH.map((h,i)=>`<th class="${i===8?'n':''}">${h}</th>`).join('')}</tr>${rows.slice(0,600).map(l=>`<tr><td>${D(l.d.date)}</td><td><b>${E(l.d.no)}</b></td><td><span class="tg ${l.d.type==='po'?'Rental':l.d.type==='ret'?'Asset':'Owned'}">${TY[l.d.type]}</span></td><td>${E(l.d.from||'-')}</td><td>${E(l.d.to||'-')}</td><td>${E(l.d.ref||'-')}</td><td>${E(l.code)}</td><td>${E(l.name)}</td><td class="n"><b>${N(l.qty)}</b></td><td>${E(l.d.vendor||'-')}</td></tr>`).join('')}
  <tr class="t"><td colspan="8">Total (${rows.length})${rows.length>600?' — معروض أول 600 صف بس، والإجمالي لكل الصفوف':''}</td><td class="n">${N(rows.reduce((a,l)=>a+l.qty,0))}</td><td></td></tr></table>`}
 function expCSV(){if(MODE!=='reg'&&MODE!=='mv')return toast('CSV متاح في PR Register وMovements بس — استخدم ⬇ Excel كامل للباقي');if(!CUR.length)return toast('مفيش بيانات');const q=s=>'"'+String(s??'').replace(/"/g,'""')+'"';
- const keys=Object.keys(CUR[0]),csv='\uFEFF'+[CURH.join(','),...CUR.map(r=>keys.map(k=>q(r[k])).join(','))].join('\n');
- const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='hac-'+MODE+'.csv';a.click();toast('نزل الملف')}
+ const keys=CURK.length?CURK:Object.keys(CUR[0]),head=CURH.map(q).join(','),csv='\uFEFF'+[head,...CUR.map(r=>keys.map(k=>q(r[k])).join(','))].join('\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='HAC-'+MODE+'-'+today()+'.csv';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);toast('نزل الملف')}
 
 /* ===== الدرج ===== */
 function openPR(id){DR={id};renderDr();$('scrim').classList.add('open');$('dr').classList.add('open')}
-function closeDr(){DR=null;IMPOPEN=false;$('scrim').classList.remove('open');$('dr').classList.remove('open');$('dr').classList.remove('wide')}
+function closeDr(){DR=null;IMPOPEN=false;SETOPEN=false;$('scrim').classList.remove('open');$('dr').classList.remove('open');$('dr').classList.remove('wide')}
 function renderDr(){FORM=false;if(!DR)return;const p=PRS[DR.id];if(!p){closeDr();return}
  const ix=idxDL(),al=allocPR(p,ix),rq=al.reduce((a,l)=>a+l.qty,0),dl=al.reduce((a,l)=>a+l.dl,0),on=al.reduce((a,l)=>a+l.on,0);
  const val=al.reduce((a,l)=>a+l.qty*l.price*l.mo,0),st=STAGES.find(s=>s.id===stageOf(p,ix));
@@ -904,7 +908,7 @@ async function closePR(id){const p=PRS[id];if(!p)return;const all={};SRC.forEach
 /* ===== PR جديد ===== */
 let NF=null;
 function openNew(){if(!canCreatePR())return toast('الإنشاء للأدمن أو حساب مشروع');
- NF={no:'',date:today(),project:MYPROJ||'',months:'',areas:[],lines:[{code:'',qty:''}]};renderNew();$('scrim').classList.add('open');$('dr').classList.add('open')}
+ NF={no:'',date:today(),project:MYPROJ||'',months:String(SET.months||''),areas:[],lines:[{code:'',qty:''}]};renderNew();$('scrim').classList.add('open');$('dr').classList.add('open')}
 let FORM=false;
 function renderNew(){FORM=true;const items=Object.values(MD).sort((a,b)=>String(a.name).localeCompare(String(b.name)));
  $('drin').innerHTML=`<div class="drh"><div class="r1"><h3>${NF.id?'تعديل PR '+E(NF.no):'PR جديد'}<small>${NF.id?'بيتحدّث في fs_pr + fs_line':'يتكتب في fs_pr + fs_line'}</small></h3><button class="btn sm ic" aria-label="إغلاق" onclick="closeDr()">✕</button></div></div>
@@ -1025,7 +1029,7 @@ function drawDashRaw(){const d=dashData(),pc=v=>d.rq?Math.round(v/d.rq*100):0;
 
 /* ===== Excel كامل — 7 شيتات مربوطين ===== */
 function expExcel(){try{const d=dashData(),ix=idxDL();
- const S=[['HAC · PMV Export'],['Generated',new Date().toLocaleString('en-GB')],['Scope',PSEL],[],['Metric','Value'],
+ const S=[['HAC · SFD Export'],['Generated',new Date().toLocaleString('en-GB')],['Scope',PSEL],[],['Metric','Value'],
  ['Requested',d.rq],['Delivered راح',d.dl],['NotDelivered مرّاحش',d.rq-d.dl],['OnSite',d.on],['Returned',d.rt],
  ['IdleQty',d.idleQ],['IdleValueEGP',Math.round(d.idleV)],['PurchaseEGP',Math.round(d.valBuy)],['Rent/month EGP',Math.round(d.valRentMo)],['Weight ton',+d.wt.toFixed(2)],['Overdue',d.od.length]];
  const I=[['Code','Item','Requested','Delivered','NotDelivered','Returned','OnSite','ValueEGP']];
@@ -1059,7 +1063,10 @@ async function delVen(id){if(!ISADMIN)return;const v=VND[id];if(!v||!confirm('ت
  try{await fs.collection('fs_master').doc(id).delete();toast('اتشال')}catch(e){toast('القواعد رفضت: '+e.message)}}
 
 /* ===== رفع واستيراد — منقول من HAC PR Creator v15 (نفس الدوال والمنطق) ===== */
-function audit(a,n){try{fs.collection('fs_audit').add({a:String(a),n:n||0,by:me(),at:Date.now()}).catch(()=>{})}catch(e){}}
+function audit(x,n){const o=(x&&typeof x==='object')?{...x}:{a:String(x??''),n:n||0};
+ if(o.a==null||o.a==='')o.a=String(o.label||o.act||'');
+ if(o.n==null||!isFinite(+o.n))o.n=+o.ops||0;
+ try{fs.collection('fs_audit').add({...o,by:me(),at:Date.now(),scope:PSEL}).catch(()=>{})}catch(e){}}
 const DB={
  async batch(ops){if(!ISADMIN){toast('الكتابة للأدمن بس — قواعدك بتقول كده');throw Error('admin only')}
   try{for(let i=0;i<ops.length;i+=400){const b=fs.batch();ops.slice(i,i+400).forEach(([t,c,id,o])=>{const r=fs.collection(c).doc(id);t==='s'?b.set(r,o):b.delete(r)});await b.commit()}audit('رفع / استيراد',ops.length);return true}
@@ -1091,18 +1098,22 @@ async function setPj(id,k,v){await DB.set('fs_project',id,{...PJ[id],[k]:v.trim(
 async function delProject(id){if(!confirm('Remove '+PJ[id].name+' from the list? Existing PRs keep their project name.'))return;await DB.del('fs_project',id)}
 let MDREP=false;function mdReplace(){MDREP=true;$('fmd').click()}
 async function mdWipe(){const n=Object.keys(MD).length;if(!n)return;if(!confirm('Delete ALL '+n+' Master Data items?\n\nPR lines already saved keep their own copy of the data; only the pick-list is emptied.\nThis cannot be undone.'))return;await DB.batch(Object.keys(MD).map(id=>['d','fs_master',id]));toast(n+' items deleted')}
+const FAM={CK:'Cuplock',CL:'Cuplock',TN:'Cuplock',CB:'Cross Brace',FR:'Frames',SR:'Shoring',RZ:'Shoring',VN:'Shoring',SO:'Soldier & Waling',SK:'Soldier & Waling',SN:'Soldier & Waling',SB:'Beams',HB:'Beams',HC:'Beams',TQ:'Tubes',TR:'Tie Rods',CU:'Couplers',BJ:'Jacks & Bases',BP:'Jacks & Bases',UJ:'Heads',UH:'Heads',FH:'Heads',HN:'Heads',EO:'Eco-Form',EI:'Eco-Form',EK:'Eco-Form',EG:'Eco-Form',ED:'Eco-Form',TZ:'Tech-Form',VF:'Variform',AB:'Alum Beams',PP:'Props',TU:'Props',PS:'Push-Pull',ST:'Stairs',SF:'Scaffold',SZ:'Scaffold',MS:'Mobile & Ladders',CF:'Filler & Bracket',AS:'Filler & Bracket',HA:'Tools',BO:'Consumables',RI:'Consumables',RX:'Consumables',RY:'Consumables'};
+const famOf=c=>FAM[String(c||'').slice(0,2).toUpperCase()]||'Other';
 function importMD(file){const rd=new FileReader();rd.onload=async e=>{try{const wb=XLSX.read(e.target.result,{type:'array'});
- const syn={c:['item code','sort fld','code'],s:['sap code','sap'],n:['item name','object description','description','name'],g:['group','categ'],d:['default source','source'],w:['weight'],i:['internal rent','internal','hac rent'],x:['external rent','external'],p:['pioneers price list','pioneers','purchase value','purchase','replacement','unit price'],m:['per m2','per m\u00b2','per sqm','coverage','pcs/m2']};
+ const syn={c:['item code','asset code','sort fld','code'],s:['sap code','full serial','serial','sap'],n:['item name','items name','object description','description','name'],g:['group','categ'],d:['default source','source'],w:['weight'],i:['internal hire rate','internal hire','internal rent','hac rent','internal'],x:['external hire rate','external hire','external rent','external'],p:['unit purchase price','pioneers price list','price list','pioneers','purchase value','purchase','replacement','unit price'],m:['per m2','per m\u00b2','per sqm','coverage','pcs/m2']};
  let best=null;
  wb.SheetNames.forEach(sn=>{const A=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,defval:null});for(let h=0;h<Math.min(A.length,30);h++){const H=(A[h]||[]).map(x=>String(x==null?'':x).trim().toLowerCase()),col={};let sc=0;
   for(const k in syn){let j=-1;for(const t of syn[k]){j=H.findIndex(v=>v===t);if(j>=0)break}if(j<0)for(const t of syn[k]){j=H.findIndex(v=>v&&v.includes(t)&&!(k==='p'&&v.includes('%')));if(j>=0)break}col[k]=j;if(j>=0)sc++}
   if(col.c>=0&&col.n>=0&&col.c!==col.n){if(col.s===col.c)col.s=-1;const score=sc*1e5+A.length;if(!best||score>best.score)best={score,A,h,col,sn};break}}});
  if(!best)throw Error('Need columns: Item Code, Item Name (checked all sheets, first 30 rows)');
- const {A,h,col}=best,ops=[],seen=new Set(),g=(r,k)=>col[k]>=0?r[col[k]]:null;
- A.slice(h+1).forEach(r=>{const c0=g(r,'c');if(!c0||/^#n\/a$/i.test(String(c0)))return;const id=String(c0).trim().toUpperCase().replace(/\//g,'-');if(seen.has(id))return;seen.add(id);const sp=String(g(r,'s')||'').trim(),src=g(r,'d');
-  ops.push(['s','fs_master',id,{code:id,sap:/^#n\/a$/i.test(sp)?'':sp,name:String(g(r,'n')||'').trim(),group:g(r,'g')||'Other',src:SRC.includes(src)?src:'Owned',weight:+g(r,'w')||0,rent:+g(r,'i')||0,ext:+g(r,'x')||0,price:+g(r,'p')||0,...(col.m>=0&&+g(r,'m')>0?{perM2:+g(r,'m')}:((MD[id]||{}).perM2>0?{perM2:MD[id].perM2}:{}))}])});
+ const {A,h,col}=best,ops=[],seen=new Set(),g=(r,k)=>col[k]>=0?r[col[k]]:null;let dup=0,junk=0;
+ A.slice(h+1).forEach(r=>{const c0=g(r,'c');if(!c0||/^#n\/a$/i.test(String(c0)))return;const raw=String(c0).trim();
+  if(/^(grand\s*total|total|no\.?|#)$/i.test(raw)||/^\d+([.,]\d+)?$/.test(raw)){junk++;return}
+  const id=raw.toUpperCase().replace(/\//g,'-');if(seen.has(id)){dup++;return}seen.add(id);const sp=String(g(r,'s')||'').trim(),src=g(r,'d'),old0=MD[id]||{},keepd=(k,f)=>{const v=+g(r,k);return v>0?v:(+old0[f]||0)};
+  ops.push(['s','fs_master',id,{code:id,sap:/^#n\/a$/i.test(sp)?'':(sp||String(old0.sap||'')),name:String(g(r,'n')||'').trim(),group:g(r,'g')||(col.g>=0?'Other':famOf(id)),src:SRC.includes(src)?src:'Owned',weight:keepd('w','weight'),rent:keepd('i','rent'),ext:keepd('x','ext'),price:keepd('p','price'),...(col.m>=0&&+g(r,'m')>0?{perM2:+g(r,'m')}:((MD[id]||{}).perM2>0?{perM2:MD[id].perM2}:{}))}])});
  if(!ops.length)throw Error('No item rows found in sheet '+best.sn);
- let gone=0;if(MDREP){MDREP=false;const stale=Object.keys(MD).filter(id=>!seen.has(id));if(stale.length){if(!confirm('Replace mode: '+stale.length+' existing item(s) are NOT in this file and will be deleted from the pick-list.\n\nPR lines already saved keep their own copy of the data.\n\nContinue?'))return;stale.forEach(id=>ops.push(['d','fs_master',id]));gone=stale.length}}await DB.batch(ops);toast((ops.length-gone)+' items imported into Master Data (sheet: '+best.sn+')'+(gone?' \u00b7 '+gone+' old items removed':''))}catch(x){toast('Import failed: '+x.message)}};rd.readAsArrayBuffer(file)}
+ let gone=0;if(MDREP){MDREP=false;const stale=Object.keys(MD).filter(id=>!seen.has(id));if(stale.length){if(!confirm('Replace mode: '+stale.length+' existing item(s) are NOT in this file and will be deleted from the pick-list.\n\nPR lines already saved keep their own copy of the data.\n\nContinue?'))return;stale.forEach(id=>ops.push(['d','fs_master',id]));gone=stale.length}}await DB.batch(ops);toast((ops.length-gone)+' items imported into Master Data (sheet: '+best.sn+')'+(dup?' \u00b7 '+dup+' كود مكرر اتخطى':'')+(junk?' \u00b7 '+junk+' سطر عناوين/إجمالي اتخطى':'')+(gone?' \u00b7 '+gone+' old items removed':''))}catch(x){toast('Import failed: '+x.message)}};rd.readAsArrayBuffer(file)}
 const PS_NOSAP=['el bank el araby','marasy'];
 const PS_ALIAS={"bab masr": "Bab Misr", "mansoura 2": "Al Mansoura 2", "al shohadaa central hospital": "El Shohada Hospital", "alamein station": "Al Alamen Train Station", "haptowen": "Haptawn", "locanda": "Locanda L1H1-Phase1", "swan lake - 2": "Swan Lake Phase 2", "wadi natroun": "Wadi El Natroun", "abou oweikal": "Abou Owekal", "intake mostakbal misr": "Intek Mostakbal Masr", "mostakbal masr zone (g)": "Mostakbal Misr Zone (G)", "benban 200 mw": "Benban", "marasy": "Marasi Villa", "allam block ( safaga port )": "SAFAGA PORT (ALLAM BLOCK)", "sant catreen": "Saint Cathren", "cairo festival": "Cairo Festival - Enfra", "hard 350": "350 Fadan -HARD", "mavida garden": "Mivida Gardens", "afrexim bank": "Afreximbank-NC C", "u - section alex": "Alex U Section", "el bank el araby": "El Bank El Araby- New Capital"};
 const psKey=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -1127,7 +1138,6 @@ function parseOld(wb,fname){const docs=[],CT=['Slab','Walls & Columns','Scaffold
   docs.push({own,no,vendor,cat,date,linked,items,ld,lr})});
  return{docs,file:fname,guess:tc((fname.match(/PROJ-(.+?)\.xlsx?$/i)||[0,fname.replace(/\.xlsx?$/i,'')])[1].replace(/[_-]+/g,' ').replace(/\brental\b/i,'').trim())}}
 const nk=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-function lev(a,b){const m=a.length,n=b.length,d=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]);for(let j=1;j<=n;j++)d[0][j]=j;for(let i=1;i<=m;i++)for(let j=1;j<=n;j++)d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+(a[i-1]===b[j-1]?0:1));return d[m][n]}
 function bestPj(g){const k=nk(g);if(!k)return'';let best=null,bs=0;Object.values(PJ).forEach(p=>{const q=nk(p.name);let sc=1-lev(k,q)/Math.max(k.length,q.length,1);if(q.includes(k)||k.includes(q))sc=Math.max(sc,.8);if(sc>bs){bs=sc;best=p}});return bs>=.7?best.name:''}
 function opsFor(r,pj,un){const ops=[],P=pj.name,hd={project:P,od:pj.od||'',plant:pj.plant||'',pcode:pj.pcode||'',psap:pj.sap||''},now=Date.now();
  const info=x=>{const m0=mdOf(x.code),m=m0.id?m0:null;if(!m)un.add(x.code);return{code:x.code,sap:m?m.sap:'',name:m?m.name:x.name,weight:m?m.weight||0:0,price:m?m.price||0:0,rent:m?m.rent||0:0}};
@@ -1184,13 +1194,19 @@ function drawQual(){const ix=idxDL(),td=today(),I=[],add=(s,t,ref,d,id)=>I.push(
   Object.keys(b).forEach(c=>{if(b[c]<0)add('a','مرتجع أكبر من المورّد',p.no,c+' · مورّد '+N((ix.dv[p.no]||{})[c])+' − مرتجع '+N((ix.rt[p.no]||{})[c])+' = زيادة '+N(-b[c])+' في المرتجع',p.id)});
   if(p.date&&p.date>td)add('b','تاريخ PR في المستقبل',p.no,D(p.date),p.id);
   const ls=linesByPR()[p.id]||[];if(!ls.length)add('b','PR من غير بنود',p.no,p.project||'',p.id);
-  else if(!p.closed&&p.date&&(Date.now()-new Date(p.date))>14*864e5&&ls.some(l=>(l.src||'TBD')==='TBD'))add('c','بنود To decide بقالها أكتر من 14 يوم',p.no,p.project||'',p.id)});
+  else if(!p.closed&&p.date&&(Date.now()-new Date(p.date))>(+SET.tdDays||14)*864e5&&ls.some(l=>(l.src||'TBD')==='TBD'))add('c','بنود To decide بقالها أكتر من 14 يوم',p.no,p.project||'',p.id)});
  const cnt={};Object.values(PRS).forEach(p=>cnt[p.no]=(cnt[p.no]||0)+1);Object.keys(cnt).forEach(k=>{if(cnt[k]>1)add('a','رقم PR مكرر',k,cnt[k]+' مستندات بنفس الرقم')});
  const miss={};Object.values(LN).forEach(l=>{if(inScope(l.project)&&!mdOf(l.code).id)miss[l.code]=(miss[l.code]||0)+1});Object.keys(miss).forEach(c=>add('b','كود مش في الـ Master',c,miss[c]+' بند PR — السعر/الاسم ممكن يطلعوا فاضيين'));
  const missD={};Object.values(DL).forEach(l=>{if(!mdOf(l.code).id&&!miss[l.code])missD[l.code]=(missD[l.code]||0)+1});Object.keys(missD).forEach(c=>add('b','كود حركة مش في الـ Master',c,missD[c]+' سطر حركة'));
  const nos=new Set(Object.values(PRS).map(p=>String(p.no)));
  Object.values(DOC).forEach(d=>{if(['dlv','ret','plan','alc'].includes(d.type)&&d.ref&&!nos.has(String(d.ref)))add('a','حركة على PR مش موجود',d.no,TY[d.type]+' → PR '+d.ref);
   if(d.date&&d.date>td&&d.type!=='plan')add('b','تاريخ حركة في المستقبل',d.no,TY[d.type]+' · '+D(d.date))});
+ const seenL={};Object.values(LN).filter(l=>inScope(l.project)).forEach(l=>{const k=l.pr+'|'+(l.code||'');
+  if(seenL[k])add('a','بند مكرر في نفس الـ PR',l.prNo||l.pr,(l.code||'')+' متكرر '+seenL[k]+' مرة');else seenL[k]=1;
+  if(!(+l.qty>0))add('b','بند بكمية صفر',l.prNo||l.pr,l.code||'');
+  if(!(+l.price>0)&&(l.src==='Owned'||l.src==='Asset'))add('c','بند مملوك من غير سعر',l.prNo||l.pr,l.code||'')});
+ Object.values(PRS).filter(p=>inScope(p.project)&&!p.date).forEach(p=>add('b','PR من غير تاريخ',p.no,p.project||'',p.id));
+ Object.values(DL).forEach(l=>{if(!(+l.qty>0))add('b','سطر حركة بكمية صفر',(DOC[l.doc]||{}).no||l.doc,l.code||'-')});
  if(QS){const qq=norm(QS);for(let i=I.length-1;i>=0;i--)if(!norm(I[i].t+' '+I[i].ref+' '+I[i].d).includes(qq))I.splice(i,1)}
  const sv={a:0,b:0,c:0};I.forEach(x=>sv[x.s]++);
  const rk={a:0,b:1,c:2},col={a:'var(--rd)',b:'var(--ac)',c:'var(--bl)'};I.sort((x,y)=>rk[x.s]-rk[y.s]);
@@ -1207,7 +1223,6 @@ function drawSave(){const ix=idxDL(),keep=PSEL;PSEL='All';const idl=idleRows();P
  $('save').innerHTML=`<div style="padding:12px 14px"><div class="dk"><div class="dc" style="--c:var(--gr)"><label>توفير تقديري</label><b>${fmtM(tot)}</b><small>EGP · كمية × إيجار × شهور</small></div><div class="dc" style="--c:var(--bl)"><label>كمية قابلة للتحويل</label><b>${N(tq)}</b><small>${sug.length} ترشيح</small></div><div class="dc" style="--c:var(--ac)"><label>عاطل متاح</label><b>${N(idl.reduce((a,r)=>a+r.bal,0))}</b><small>على PRs مقفولة</small></div></div>
  <div class="note" style="margin-top:10px">بدل ما تأجّر أو تشتري: الكميات العاطلة على PRs مقفولة بتتطابق مع بنود لسه To decide / Rental في مشاريع تانية بنفس الكود. التوفير بيتحسب من الإيجار الخارجي (أو الداخلي لو مفيش) في Master Data × مدة البند. «حوّل» بيفتح نموذج Transfer متعبّي — راجع واحفظ.</div></div>
  ${sug.length?`<table><tr><th>البند</th><th class="n">كمية</th><th>من (عاطل)</th><th>إلى (محتاج)</th><th>المصدر الحالي</th><th class="n">توفير EGP</th><th></th></tr>${sug.slice(0,150).map(s=>`<tr><td><b>${E(s.code)}</b><div style="font-size:12px;color:var(--dim)">${E(s.name)}</div></td><td class="n"><b>${N(s.q)}</b></td><td>${E(s.from)}<div style="font-size:12px;color:var(--dim)">PR ${E(s.fpr)}</div></td><td>${E(s.to)}<div style="font-size:12px;color:var(--dim)">PR ${E(s.tpr)}</div></td><td><span class="tg ${s.src}">${SL[s.src]}</span></td><td class="n" style="color:var(--gr)">${s.rate?N(s.sv):'سعر غير مسجل'}</td><td>${ISADMIN?`<button class="btn sm p" onclick="mkTransfer(${Q(s.from)},${Q(s.to)},${Q(s.tpr)},${Q(s.code)},${s.q})">حوّل</button>`:''}</td></tr>`).join('')}</table>`:'<div class="empty"><b>مفيش ترشيحات دلوقتي</b>بتظهر لما يبقى فيه عاطل ومحتاج بنفس الكود في مشروع تاني</div>'}`}
-function mkTransfer(from,to,ref,code,q){openDoc('trn');if(!G)return;G.from=from;G.to=to;G.ref=ref;G.lines=[{code,qty:String(q)}];renderDoc()}
 
 /* ===== سجل التغييرات (fs_audit) ===== */
 let AUD=null,AUDL=false;
@@ -1224,6 +1239,8 @@ function toggleRaf(force){RFOPEN=typeof force==='boolean'?force:!RFOPEN;
 function updateBadge(){const od=planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d))).length;
  const b=$('fabBadge');if(!b)return;if(od>0&&!RFOPEN){b.textContent=od;b.classList.add('show')}else b.classList.remove('show')}
 function userName(){const em=(au.currentUser||{}).email||'';if(!em)return'يا معلم';
+ let vn='';try{vn=sessionStorage.getItem('viewer_name')||''}catch(e){}
+ if(vn)return'يا '+String(vn).trim().split(' ')[0];
  const u=(USERS||{})[em.toLowerCase()];if(u&&u.name)return'يا '+String(u.name).split(' ')[0];
  if(em.split('@')[0]==='magdygaperarqam')return'باشمهندس مجدي';
  return'يا '+em.split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]}
@@ -1442,18 +1459,17 @@ async function confirmPending(){if(!PENDING)return{lead:'مفيش أمر مست�
  if(!ok)return{lead:'التنفيذ فشل',body:'<div class="note rd">القواعد رفضت أو فيه مشكلة اتصال — مفيش حاجة اتغيّرت عندك.</div>',src:'blocked'};
  const inv=P.built.created?TOOLS[P.tool].inv(P.args):(before||[]).filter(x=>x[2]).map(([c,id,s])=>['s',c,id,s]);
  UNDO.push({label:P.built.label,ops:inv,at:Date.now()});if(UNDO.length>10)UNDO.shift();
- audit({act:P.tool,label:P.built.label,ops:P.built.ops.length});
+ audit({act:P.tool,label:P.built.label,ops:P.built.ops.length,n:P.built.ops.length});
  return{lead:'اتنفّذ ✓ '+E(P.built.label),
   body:`<div class="note gr">الاستماع الحي هيجيب التغيير لوحده خلال ثواني — الداشبورد والوكيل هيشوفوه فورًا.</div>`,
   src:'live',acts:[{t:'↩ تراجع',a:'undo'},{t:'ملخص الوضع',q:'ملخص الوضع'}]}}
 async function undoLast(){const u=UNDO.pop();if(!u)return{lead:'مفيش حاجة أتراجع عنها',body:'<div class="note">التراجع متاح لآخر 10 عمليات في الجلسة دي بس.</div>',src:'kb'};
  const ok=await batch(u.ops,'تراجع: '+u.label);
  if(!ok){UNDO.push(u);return{lead:'التراجع فشل',body:'<div class="note rd">'+E(u.label)+'</div>',src:'blocked'}}
- audit({act:'undo',label:u.label,ops:u.ops.length});
+ audit({act:'undo',label:u.label,ops:u.ops.length,n:u.ops.length});
  return{lead:'رجّعنا زي ما كان ↩',body:'<div class="note gr">'+E(u.label)+'</div>',src:'live'}}
 function cancelPending(){if(!PENDING)return{lead:'مفيش أمر مستني',src:'kb'};PENDING=null;
  return{lead:'اتلغى ✓',body:'<div class="note">مفيش أي حاجة اتكتبت.</div>',src:'kb'}}
-function audit(rec){try{fs.collection('fs_audit').add({...rec,by:me(),at:Date.now(),scope:PSEL}).catch(()=>{})}catch(e){}}
 
 /* ---------- قاعدة الشرح ---------- */
 const KB={
@@ -1590,7 +1606,7 @@ H.explain=q=>{const n=norm(q);let k=null;
  if(!k){if(/عاطل|idle/.test(n))k='idle';else if(/po|امر/.test(n))k='po';else if(/plan|خطه/.test(n))k='plan';else if(/قفل|close/.test(n))k='cl'}
  if(!k)return null;const v=KB[k];return{lead:'<b>'+v.t+'</b>',body:'<p>'+v.d+'</p>',src:'kb'}};
 H.wa=()=>{const d=dashData(),od=d.od.length;
- const txt=['HAC · PMV — '+(PSEL==='All'?'كل المشاريع':PSEL),'التاريخ: '+today(),
+ const txt=['HAC · SFD — '+(PSEL==='All'?'كل المشاريع':PSEL),'التاريخ: '+today(),
   'PRs: '+d.prs.length,'مطلوب: '+N(d.rq)+' وحدة','راح: '+N(d.dl)+' ('+(d.rq?Math.round(d.dl/d.rq*100):0)+'%)','مرّاحش: '+N(d.rq-d.dl),
   'بالموقع: '+N(d.on),'راجع: '+N(d.rt),'عاطل: '+N(d.idleQ)+' وحدة (~'+N(d.idleV)+' EGP)','خطط متأخرة: '+od,
   'بنود لسه To decide: '+scopeLines().filter(l=>(l.src||'TBD')==='TBD').length].join('\n');
@@ -1855,7 +1871,7 @@ function askViewerName(){
     const old=$('vname');if(old)old.remove();
     const d=document.createElement('div');d.id='vname';
     d.style.cssText='position:fixed;inset:0;z-index:2147483000;background:rgba(13,17,23,.96);display:flex;align-items:center;justify-content:center;text-align:center;padding:20px';
-    d.innerHTML='<div style="width:min(380px,100%);background:var(--s);border:1px solid var(--bd);border-radius:12px;padding:26px"><div style="font:700 12px \'JetBrains Mono\';color:var(--ac);letter-spacing:3px;margin-bottom:8px">HAC · PMV</div><h3 style="font:900 18px Cairo;margin-bottom:6px">أهلاً بيك يا فريق!</h3><div style="color:var(--dim);font-size:13px;margin-bottom:14px">اكتب اسمك بالكامل عشان تكمّل</div><input id="vni" maxlength="60" placeholder="مثال: م. أحمد مصطفى" style="text-align:center;font-weight:700;width:100%"><button class="btn p" id="vnb" style="margin-top:14px;width:100%">متابعة</button></div>';
+    d.innerHTML='<div style="width:min(380px,100%);background:var(--s);border:1px solid var(--bd);border-radius:12px;padding:26px"><div style="font:700 12px \'JetBrains Mono\';color:var(--ac);letter-spacing:3px;margin-bottom:8px">HAC · SFD</div><h3 style="font:900 18px Cairo;margin-bottom:6px">أهلاً بيك يا فريق!</h3><div style="color:var(--dim);font-size:13px;margin-bottom:14px">اكتب اسمك بالكامل عشان تكمّل</div><input id="vni" maxlength="60" placeholder="مثال: م. أحمد مصطفى" style="text-align:center;font-weight:700;width:100%"><button class="btn p" id="vnb" style="margin-top:14px;width:100%">متابعة</button></div>';
     document.body.appendChild(d);
     const go=()=>{const n=$('vni').value.trim().slice(0,60);if(!n){$('vni').focus();return}d.remove();res(n)};
     $('vnb').onclick=go;$('vni').onkeydown=e=>{if(e.key==='Enter')go()};$('vni').focus();
@@ -2484,12 +2500,12 @@ const tgl=(p,s,ph)=>{const c=clOf(p,s,ph);return`<button class="sm tgl ${c?'off'
   function buildXlsx(o,EJ){
     var kpiRows=(o.kpis&&o.kpis.length)?1:0, hdrRow=3+kpiRows;
     var cols=o.cols, rows=o.rows, nC=cols.length, nR=rows.length, first=hdrRow+1, last=hdrRow+nR, tot=last+1, lastCol=colLetter(nC);
-    var wb=o.wb||new EJ.Workbook(); if(!o.wb){ wb.creator='HAC PMV'; wb.created=new Date(); }
-    var ws=wb.addWorksheet(o.sheetName||String(o.title||'Export').replace(/^\s*HAC\s*\u00b7\s*PMV\s*\u2014\s*/,'').replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31),
+    var wb=o.wb||new EJ.Workbook(); if(!o.wb){ wb.creator='HAC SFD'; wb.created=new Date(); }
+    var ws=wb.addWorksheet(o.sheetName||String(o.title||'Export').replace(/^\s*HAC\s*\u00b7\s*SFD\s*\u2014\s*/,'').replace(/[\\\/\?\*\[\]:]/g,' ').slice(0,31),
       {views:[{state:'frozen',ySplit:hdrRow,activeCell:'A'+first}],properties:{tabColor:{argb:'FFF0A500'}}});
     var NAVY='FF0D1B2E', AMBER='FFF0A500', thinB={style:'thin',color:{argb:'FFE3E7ED'}};
     ws.mergeCells('A1:'+lastCol+'1'); ws.mergeCells('A2:'+lastCol+'2');
-    var t1=ws.getCell('A1'); t1.value=String(o.title||'').replace(/^\s*HAC\s*\u00b7\s*PMV\s*\u2014\s*/,''); t1.font={name:'Calibri',size:15,bold:true,color:{argb:NAVY}}; t1.alignment={vertical:'middle',horizontal:'center'};
+    var t1=ws.getCell('A1'); t1.value=String(o.title||'').replace(/^\s*HAC\s*\u00b7\s*SFD\s*\u2014\s*/,''); t1.font={name:'Calibri',size:15,bold:true,color:{argb:NAVY}}; t1.alignment={vertical:'middle',horizontal:'center'};
     ws.getRow(1).height=26;
     var t2=ws.getCell('A2'); t2.value=nR.toLocaleString('en-US')+(o.sub?' \u00b7 '+o.sub:'');
     t2.font={name:'Calibri',size:12,bold:true,color:{argb:'FF444444'}}; t2.alignment={vertical:'middle',horizontal:'center'}; t2.border={bottom:{style:'medium',color:{argb:AMBER}}};
@@ -2551,7 +2567,7 @@ const tgl=(p,s,ph)=>{const c=clOf(p,s,ph);return`<button class="sm tgl ${c?'off'
     if(nR) ws.autoFilter={from:{row:hdrRow,column:1},to:{row:last,column:nC}};
     ws.pageSetup={paperSize:9,orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,
       margins:{left:.3,right:.3,top:.4,bottom:.5,header:.2,footer:.2},printTitlesRow:hdrRow+':'+hdrRow};
-    ws.headerFooter={oddFooter:'&L&8HAC \u00b7 PMV&C&8Page &P of &N&R&8&D'};
+    ws.headerFooter={oddFooter:'&L&8HAC \u00b7 SFD&C&8Page &P of &N&R&8&D'};
     return wb;
   }
   window.hacBuildXlsx=buildXlsx;
@@ -2602,10 +2618,10 @@ const tgl=(p,s,ph)=>{const c=clOf(p,s,ph);return`<button class="sm tgl ${c?'off'
     if(!EJ){ if(typeof toast==='function') toast('Excel library did not load \u2014 check the internet connection','error'); return; }
     sheets=(sheets||[]).filter(function(sh){ return sh&&sh.rows&&sh.rows.length; });
     if(!sheets.length){ if(typeof toast==='function') toast('Nothing to export','error'); return; }
-    var wb=new EJ.Workbook(), used={}; wb.creator='HAC PMV'; wb.created=new Date();
+    var wb=new EJ.Workbook(), used={}; wb.creator='HAC SFD'; wb.created=new Date();
     try{
       sheets.forEach(function(sh){
-        var b0=String(sh.sheetName||sh.title||'Sheet').replace(/^\s*HAC\s*\u00b7\s*PMV\s*\u2014\s*/,'').replace(/[\\\/\?\*\[\]:]/g,' ').trim().slice(0,26)||'Sheet', nm=b0, n=1;
+        var b0=String(sh.sheetName||sh.title||'Sheet').replace(/^\s*HAC\s*\u00b7\s*SFD\s*\u2014\s*/,'').replace(/[\\\/\?\*\[\]:]/g,' ').trim().slice(0,26)||'Sheet', nm=b0, n=1;
         while(used[nm.toLowerCase()]){ nm=b0+'_'+(++n); } used[nm.toLowerCase()]=1;
         buildXlsx(Object.assign({},sh,{wb:wb,sheetName:nm}),EJ);
       });
@@ -2635,7 +2651,7 @@ const tgl=(p,s,ph)=>{const c=clOf(p,s,ph);return`<button class="sm tgl ${c?'off'
     h+='@media print{.bar,.flt{display:none}body{padding:6px 8px}tbody tr:hover td{background:inherit}tbody tr:nth-child(even):hover td{background:#fafafa}';
     h+='*{-webkit-print-color-adjust:exact;print-color-adjust:exact}thead{display:table-header-group}tr{page-break-inside:avoid}@page{size:A4 landscape;margin:7mm}}';
     h+='</style></head><body>';
-    h+='<h1 style="text-align:center">'+esc(String(o.title).replace(/^\s*HAC\s*\u00b7\s*PMV\s*\u2014\s*/,''))+'</h1><div class="sub" style="text-align:center;font-weight:700">'+rows.length.toLocaleString('en-US')+(o.sub?' \u00b7 '+esc(o.sub):'')+'</div>';
+    h+='<h1 style="text-align:center">'+esc(String(o.title).replace(/^\s*HAC\s*\u00b7\s*SFD\s*\u2014\s*/,''))+'</h1><div class="sub" style="text-align:center;font-weight:700">'+rows.length.toLocaleString('en-US')+(o.sub?' \u00b7 '+esc(o.sub):'')+'</div>';
     if(o.kpis && o.kpis.length) h+='<div class="kpis">'+o.kpis.map(function(k){ return '<div class="k">'+esc(k.label)+': <b>'+esc(String(k.value))+'</b></div>'; }).join('')+'</div>';
     h+='<div class="bar"><input id="gq" placeholder="Search all columns\u2026"><button class="g" id="clr">Clear</button><span id="cnt"></span><span class="sp"></span><button onclick="window.print()">\ud83d\udda8 Print / Save PDF</button></div>';
     h+='<table><thead><tr>'+cols.map(function(c){ return '<th'+(c.t==='t'?'':' class="n"')+'>'+esc(c.h==='#'?'S/N':c.h)+'</th>'; }).join('')+'</tr>';
@@ -2685,7 +2701,7 @@ function vinfo(){const v=G.page==='pn'?null:(vFind(G.vendor)||vFind(G.from)||vFi
  return`<div class="card" style="border-color:var(--ac)"><div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center"><div style="flex:1;min-width:220px"><b>${E(v.name)}</b><div class="sub">Vendor &middot; SAP ${E(v.code||'-')}</div></div>${st.length?`<div class="sub">Stores: ${st.map(x=>E(x)).join(' &middot; ')}</div>`:''}${tel.map(t=>`<a class="lk" href="tel:${E(t)}">&#9742; ${E(t)}</a>`).join('')}${em.map(m=>`<a class="lk" href="mailto:${E(m)}">&#9993; ${E(m)}</a>`).join('')}</div></div>`}
 function pjInfo(){const e=$('pjinfo');if(!e)return;const p=pjFind(F.project);e.innerHTML=p?`OD <b>${E(p.od||'-')}</b> &middot; Plant <b>${E(p.plant||'-')}</b> &middot; Project SAP <b>${E(p.sap||'-')}</b> <span class="mu">(filled automatically)</span>`:''}
 let RFT=null,RFP=false;
-document.addEventListener('focusout',()=>{if(RFP)setTimeout(()=>{if(RFP)refresh()},250)});
+document.addEventListener('focusout',()=>{if(RFP)setTimeout(()=>{if(!RFP)return;const a=document.activeElement;if(a&&a.closest&&a.closest('#pg'))return;try{draw()}catch(e){}},250)});
 const groups=()=>[...new Set(Object.values(MD).map(m=>m.group))].sort();
 function dlist(){$('dl').innerHTML=Object.values(MD).filter(m=>GROUP==='All'||m.group===GROUP).sort((a,b)=>a.name.localeCompare(b.name)).map(m=>`<option value="${E(m.id)} — ${E(m.name)}">`).join('')}
 function pickItem(i,v,f){const code=(v.split(' — ')[0]||'').trim().toUpperCase(),m=MD[code]||Object.values(MD).find(x=>x.name.toLowerCase()===v.trim().toLowerCase());const l=CF.lines[i];
@@ -2776,7 +2792,7 @@ function openDoc(type,prId){if(!ISADMIN)return toast('المستندات للأ�
   else if(type==='ret'){G.from=p.project;G.to='HAC Store';const b=balOf(p.no),r=Object.keys(b).filter(c=>b[c]>0).map(c=>({code:c,qty:String(b[c])}));if(r.length)G.lines=r}
   else{const o=openLines(p);if(o.length)G.lines=o;G.to=p.project}}
  go(page)}
-mkTransfer=function(from,to,ref,code,q){if(!ISADMIN)return toast('للأدمن بس');G=blankDoc('trn');G.from=from;G.to=to;G.ref=ref;G.lines=[{code,qty:String(q)}];go('trn')};
+window.mkTransfer=function(from,to,ref,code,q){if(!ISADMIN)return toast('للأدمن بس');G=blankDoc('trn');G.from=from;G.to=to;G.ref=ref;G.lines=[{code,qty:String(q)}];go('trn')};
 const _rn=renderNow;
 renderNow=function(){_rn();const pg=$('pg');if(!pg)return;const on=MODE==='pg';pg.hidden=!on;pg.style.display=on?'block':'none';
  if(on){const a=document.activeElement;if(a&&a.closest&&a.closest('#pg')&&a.matches('textarea,input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=file])')){RFP=true;return}RFP=false;draw()}};
@@ -2800,7 +2816,7 @@ function execPage(){const d=execData(),card=(l,v,c,s)=>`<div style="background:v
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px">${box('By source (qty)',execBars(d.bySrc,'q','var(--ac)',qt))}${box('By category (per month)',execBars(d.byGrp,'m','var(--ac)',egp))}${box('Top projects (per month)',execBars(d.byPj,'m','var(--bl)',egp,6))}${box('By director (per month)',execBars(d.byOd,'m','var(--pu)',egp,6))}</div>`}
 function execPdf(kind){const d=execData(),rows=d.byPj;if(!rows.length)return toast('Nothing to export');
  const cols=[{h:'#',g:(e,i)=>i+1,t:'t'},{h:'Project',g:e=>e.n,t:'t'},{h:'PRs',g:e=>e.prs.size,t:'i',s:true},{h:'Qty',g:e=>e.q,t:'i',s:true},{h:'Per month (EGP)',g:e=>e.m,t:'m',s:true},{h:'Total (EGP)',g:e=>e.t,t:'m',s:true}];
- hacPdfTable({title:'HAC \u00b7 PMV \u2014 Scaffolding Executive Summary',sub:PSEL==='All'?'All projects':PSEL,cols,rows,kpis:[{label:'PRs',value:d.P.length},{label:'Qty',value:N(d.q)},{label:'Per month (EGP)',value:N(d.pm)},{label:'Total (EGP)',value:N(d.tot)}]},kind)}
+ hacPdfTable({title:'HAC \u00b7 SFD \u2014 Scaffolding Executive Summary',sub:PSEL==='All'?'All projects':PSEL,cols,rows,kpis:[{label:'PRs',value:d.P.length},{label:'Qty',value:N(d.q)},{label:'Per month (EGP)',value:N(d.pm)},{label:'Total (EGP)',value:N(d.tot)}]},kind)}
 
 </script>
 <script>
@@ -2891,19 +2907,19 @@ function blockXl(ws,nC,rs,shim,tbl){const top=(m,n)=>Object.entries(m).sort((a,b
   if(b.data.length)try{ws.addConditionalFormatting({ref:vc+(rs+1)+':'+vc+(rs+b.data.length),rules:[{type:'dataBar',cfvo:[{type:'min'},{type:'max'}],color:{argb:'FFF0A500'},priority:1}]})}catch(e){}});
  [3,22,10,3,22,10,3,22,10,3,22,10].forEach((w,k)=>{ws.getColumn(nC+1+k).width=w})}
 const LCOLS=[{h:'PR No',g:l=>l.prNo,t:'t'},{h:'Date',g:l=>l.date||'',t:'t'},{h:'Month',g:l=>mk(l),t:'t'},{h:'Project',g:l=>l.project||'',t:'t'},{h:'O.D',g:l=>l.od||'',t:'t'},{h:'Group',g:l=>l.group||'',t:'t'},{h:'Code',g:l=>l.code||'',t:'t'},{h:'SAP',g:l=>l.sap||'',t:'t'},{h:'Description',g:l=>l.name||'',t:'t'},{h:'Qty',g:l=>l.qty,t:'i',s:true},{h:'Weight kg',g:l=>l.qty*l.weight,t:'d',s:true},{h:'Value EGP',g:l=>l.qty*l.price,t:'m',s:true},{h:'Rent / month',g:l=>l.qty*l.rent,t:'m',s:true},{h:'Delivery',g:l=>PRS[l.pr]?(clOf(PRS[l.pr],l.src||'TBD','D')?'Closed':'Active'):'',t:'t'},{h:'Return',g:l=>PRS[l.pr]?(clOf(PRS[l.pr],l.src||'TBD','R')?'Closed':'Active'):'',t:'t'}];
-window.advXlsx=function(s){if(!engineOk())return;const rows=base(s);if(!rows.length)return toast('Nothing to export');const T=tot(rows),sc=scopeTxt(),tp=srt(agg(rows,DIM.proj),'q')[0],wb=new ExcelJS.Workbook();wb.creator='HAC PMV';wb.created=new Date();
+window.advXlsx=function(s){if(!engineOk())return;const rows=base(s);if(!rows.length)return toast('Nothing to export');const T=tot(rows),sc=scopeTxt(),tp=srt(agg(rows,DIM.proj),'q')[0],wb=new ExcelJS.Workbook();wb.creator='HAC SFD';wb.created=new Date();
  const lines=rows.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(a.prNo).localeCompare(String(b.prNo))||a.sr-b.sr),fx=n=>N(n);
- hacBuildXlsx({title:`HAC \u00b7 PMV \u2014 ${SL[s]} Export`,sub:sc,wb,sheetName:SL[s]+' Lines',cols:LCOLS,rows:lines,kpis:[{label:'Total Qty',value:fx(T.q)},{label:'Distinct Items',value:fx(T.it.size)},{label:'Projects',value:fx(T.pj.size)},{label:'Value EGP',value:fx(T.v)},{label:'Rent / Month',value:fx(T.r)},{label:'Top Project',value:tp?tp.k+' ('+fx(tp.q)+')':'\u2014'}]},ExcelJS);
+ hacBuildXlsx({title:`HAC \u00b7 SFD \u2014 ${SL[s]} Export`,sub:sc,wb,sheetName:SL[s]+' Lines',cols:LCOLS,rows:lines,kpis:[{label:'Total Qty',value:fx(T.q)},{label:'Distinct Items',value:fx(T.it.size)},{label:'Projects',value:fx(T.pj.size)},{label:'Value EGP',value:fx(T.v)},{label:'Rent / Month',value:fx(T.r)},{label:'Top Project',value:tp?tp.k+' ('+fx(tp.q)+')':'\u2014'}]},ExcelJS);
  const ridx={};LCOLS.forEach((c,j)=>{if(ridx[c.h]===undefined)ridx[c.h]=j+1});blockXl(wb.worksheets[0],LCOLS.length,2,lines.map(l=>({qty:+l.qty||0,month:mk(l),project:l.project,od:l.od,group:l.group})),{first:5,last:4+lines.length,idx:ridx});
- ['items','projects','ods','groups','months'].forEach(t=>{const d=TABS[t];hacBuildXlsx({title:`HAC \u00b7 PMV \u2014 ${SL[s]} by ${d.n.toLowerCase()}`,sub:sc,wb,sheetName:'By '+d.n,cols:xl(d),rows:srt(agg(rows,d.kf),'q')},ExcelJS)});
+ ['items','projects','ods','groups','months'].forEach(t=>{const d=TABS[t];hacBuildXlsx({title:`HAC \u00b7 SFD \u2014 ${SL[s]} by ${d.n.toLowerCase()}`,sub:sc,wb,sheetName:'By '+d.n,cols:xl(d),rows:srt(agg(rows,d.kf),'q')},ExcelJS)});
  /* Item x Project : how many of each item sits in each project */
  const its=srt(agg(rows,DIM.item),'q'),pjs=srt(agg(rows,DIM.proj),'q').map(x=>x.k),cell={};rows.forEach(l=>{const a=ik(l)+'\u0001'+DIM.proj(l);cell[a]=(cell[a]||0)+(+l.qty||0)});
- hacBuildXlsx({title:`HAC \u00b7 PMV \u2014 ${SL[s]} item \u00d7 project (qty)`,sub:sc,wb,sheetName:'Item x Project',cols:[{h:'Code',g:x=>x.code,t:'t'},{h:'Description',g:x=>x.name,t:'t'},...pjs.map(p=>({h:p,g:x=>cell[x.k+'\u0001'+p]||0,t:'z',s:true})),{h:'Total Qty',g:x=>x.q,t:'i',s:true},{h:'No. of projects',g:x=>x.pj.size,t:'i'}],rows:its},ExcelJS);
+ hacBuildXlsx({title:`HAC \u00b7 SFD \u2014 ${SL[s]} item \u00d7 project (qty)`,sub:sc,wb,sheetName:'Item x Project',cols:[{h:'Code',g:x=>x.code,t:'t'},{h:'Description',g:x=>x.name,t:'t'},...pjs.map(p=>({h:p,g:x=>cell[x.k+'\u0001'+p]||0,t:'z',s:true})),{h:'Total Qty',g:x=>x.q,t:'i',s:true},{h:'No. of projects',g:x=>x.pj.size,t:'i'}],rows:its},ExcelJS);
  wb.calcProperties={fullCalcOnLoad:true};dlx(wb,`Formwork_${SL[s]}_Export_${today()}.xlsx`)};
-window.advItemXlsx=function(e){if(!window.ExcelJS||!window.hacXlsxTable)return toast('Excel library did not load');const k=dec(e),s=PAGE,rs=rowsOf(s).filter(l=>ik(l)===k),by=srt(agg(rs,DIM.proj),'q'),T=tot(rs);hacXlsxTable({title:`HAC \u00b7 PMV \u2014 ${(rs[0]&&rs[0].name)||k} (${SL[s]})`,sub:'Where this item is and how many \u00b7 '+today(),cols:[{h:'Project',g:x=>x.k,t:'t'},{h:'O.D',g:x=>x.od,t:'t'},{h:'PRs',g:x=>[...x.prs].join(', '),t:'t'},{h:'Qty',g:x=>x.q,t:'i',s:true},{h:'Weight (t)',g:x=>x.w/1000,t:'d',s:true},{h:'Value EGP',g:x=>x.v,t:'m',s:true},{h:'Rent / month',g:x=>x.r,t:'m',s:true}],rows:by,kpis:[{label:'Projects',value:by.length},{label:'Total Qty',value:N(T.q)},{label:'Value EGP',value:N(T.v)},{label:'Rent / Month',value:N(T.r)}]})};
-window.advProjXlsx=function(e){if(!window.ExcelJS||!window.hacXlsxTable)return toast('Excel library did not load');const k=dec(e),s=PAGE,rs=rowsOf(s).filter(l=>DIM.proj(l)===k),by=srt(agg(rs,DIM.item),'q'),T=tot(rs);hacXlsxTable({title:`HAC \u00b7 PMV \u2014 ${k} (${SL[s]})`,sub:'Items requested for this project \u00b7 '+today(),cols:[{h:'Code',g:x=>x.code,t:'t'},{h:'Description',g:x=>x.name,t:'t'},{h:'PRs',g:x=>[...x.prs].join(', '),t:'t'},{h:'Qty',g:x=>x.q,t:'i',s:true},{h:'Weight (t)',g:x=>x.w/1000,t:'d',s:true},{h:'Value EGP',g:x=>x.v,t:'m',s:true},{h:'Rent / month',g:x=>x.r,t:'m',s:true}],rows:by,kpis:[{label:'Items',value:by.length},{label:'Total Qty',value:N(T.q)},{label:'Value EGP',value:N(T.v)},{label:'Rent / Month',value:N(T.r)}]})};
+window.advItemXlsx=function(e){if(!window.ExcelJS||!window.hacXlsxTable)return toast('Excel library did not load');const k=dec(e),s=PAGE,rs=rowsOf(s).filter(l=>ik(l)===k),by=srt(agg(rs,DIM.proj),'q'),T=tot(rs);hacXlsxTable({title:`HAC \u00b7 SFD \u2014 ${(rs[0]&&rs[0].name)||k} (${SL[s]})`,sub:'Where this item is and how many \u00b7 '+today(),cols:[{h:'Project',g:x=>x.k,t:'t'},{h:'O.D',g:x=>x.od,t:'t'},{h:'PRs',g:x=>[...x.prs].join(', '),t:'t'},{h:'Qty',g:x=>x.q,t:'i',s:true},{h:'Weight (t)',g:x=>x.w/1000,t:'d',s:true},{h:'Value EGP',g:x=>x.v,t:'m',s:true},{h:'Rent / month',g:x=>x.r,t:'m',s:true}],rows:by,kpis:[{label:'Projects',value:by.length},{label:'Total Qty',value:N(T.q)},{label:'Value EGP',value:N(T.v)},{label:'Rent / Month',value:N(T.r)}]})};
+window.advProjXlsx=function(e){if(!window.ExcelJS||!window.hacXlsxTable)return toast('Excel library did not load');const k=dec(e),s=PAGE,rs=rowsOf(s).filter(l=>DIM.proj(l)===k),by=srt(agg(rs,DIM.item),'q'),T=tot(rs);hacXlsxTable({title:`HAC \u00b7 SFD \u2014 ${k} (${SL[s]})`,sub:'Items requested for this project \u00b7 '+today(),cols:[{h:'Code',g:x=>x.code,t:'t'},{h:'Description',g:x=>x.name,t:'t'},{h:'PRs',g:x=>[...x.prs].join(', '),t:'t'},{h:'Qty',g:x=>x.q,t:'i',s:true},{h:'Weight (t)',g:x=>x.w/1000,t:'d',s:true},{h:'Value EGP',g:x=>x.v,t:'m',s:true},{h:'Rent / month',g:x=>x.r,t:'m',s:true}],rows:by,kpis:[{label:'Items',value:by.length},{label:'Total Qty',value:N(T.q)},{label:'Value EGP',value:N(T.v)},{label:'Rent / Month',value:N(T.r)}]})};
 window.advPdf=function(s){const t=A.tab==='lines'?'items':A.tab,d=TABS[t],rows=tabRows(s,t),T=tot(base(s));if(!rows.length)return toast('Nothing to export');
- hacPdfTable({title:`HAC \u00b7 PMV \u2014 ${SL[s]} by ${d.n.toLowerCase()}`,sub:scopeTxt(),cols:[{h:'#',g:(e,i)=>i+1,t:'t'},...d.cols.map(c=>({h:c[0],g:x=>c[1](x),t:c[2]==='d'?'m':c[2],s:!!c[3]}))],rows,kpis:[{label:'Lines',value:N(T.n)},{label:'Qty',value:N(T.q)},{label:'Value (EGP)',value:N(T.v)},{label:'Rent / month',value:N(T.r)}]})};
+ hacPdfTable({title:`HAC \u00b7 SFD \u2014 ${SL[s]} by ${d.n.toLowerCase()}`,sub:scopeTxt(),cols:[{h:'#',g:(e,i)=>i+1,t:'t'},...d.cols.map(c=>({h:c[0],g:x=>c[1](x),t:c[2]==='d'?'m':c[2],s:!!c[3]}))],rows,kpis:[{label:'Lines',value:N(T.n)},{label:'Qty',value:N(T.q)},{label:'Value (EGP)',value:N(T.v)},{label:'Rent / month',value:N(T.r)}]})};
 /* ---- Compare sources: Owned vs Rental vs Assets (same idea as the portal's Owned-vs-Rental comparison, on scaffolding + PR data) ---- */
 const SR3=['Owned','Rental','Asset'],freshC=()=>({mon:'all',od:'all',q:'',tab:'projects'});let C=freshC();
 const srcRows=s=>Object.values(LN).filter(l=>l.src===s).concat(s==='Rental'?poRows():[]).filter(l=>(+l.qty||0)>0&&(PSEL==='All'||l.project===PSEL));
@@ -2945,18 +2961,18 @@ window.cmpItem=function(e){const k=dec(e),{f}=cmpData(),it=cmpItems(f).find(r=>r
  modal(`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><h3>${E(it.name||k)}</h3><div class="sub">${E(it.code||'')} &middot; in <b>${rows.length}</b> project(s) across sources</div></div><button class="sm" onclick="cmpModalXlsx('Project')">&#8681; Excel</button><button class="x" onclick="advClose()">&times;</button></div><div class="kp" style="margin-top:12px">${SR3.map(s=>tile(SL[s],N(it[s]?it[s].q:0)+' <span class="sub">in '+(it[s]?it[s].pj.size:0)+' project(s)</span>',COL[s])).join('')}${tile('Total qty',N(it.tq),'var(--ac)')}</div>${matrix(rows,'Project',r=>r.k,'cmpProj')}`)};
 window.cmpProj=function(e){const k=dec(e),{f}=cmpData(),m={};let od='';SR3.forEach(s=>agg(f[s].filter(l=>DIM.proj(l)===k),DIM.item).forEach(x=>{od=od||x.od;const r=m[x.k]||(m[x.k]={k:x.k,name:x.name||x.k,oq:0,rq:0,aq:0});r[{Owned:'oq',Rental:'rq',Asset:'aq'}[s]]+=x.q}));const rows=Object.values(m).map(r=>Object.assign(r,{tq:r.oq+r.rq+r.aq})).sort((a,b)=>b.tq-a.tq);if(!rows.length)return;window.__cmpX={t:k,rows,name:true};
  const S=x=>rows.reduce((z,r)=>z+r[x],0);modal(`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><h3>${E(k)}</h3><div class="sub">${E(od)} &middot; <b>${rows.length}</b> item(s) across sources</div></div><button class="sm" onclick="cmpModalXlsx('Item')">&#8681; Excel</button><button class="x" onclick="advClose()">&times;</button></div><div class="kp" style="margin-top:12px">${tile('Owned',N(S('oq')),COL.Owned)}${tile('Rental',N(S('rq')),COL.Rental)}${tile('Assets',N(S('aq')),COL.Asset)}${tile('Total qty',N(S('tq')),'var(--ac)')}</div>${matrix(rows,'Item',r=>r.name,'cmpItem')}`)};
-window.cmpModalXlsx=function(first){const x=window.__cmpX;if(!x||!window.hacXlsxTable)return toast('Excel library did not load');hacXlsxTable({title:'HAC \u00b7 PMV \u2014 '+x.t,sub:'Owned vs Rental vs Assets \u00b7 '+today(),cols:cols3(first,r=>x.name?r.name:r.k),rows:x.rows,kpis:[{label:'Rows',value:x.rows.length},{label:'Total Qty',value:N(x.rows.reduce((z,r)=>z+r.tq,0))}]})};
+window.cmpModalXlsx=function(first){const x=window.__cmpX;if(!x||!window.hacXlsxTable)return toast('Excel library did not load');hacXlsxTable({title:'HAC \u00b7 SFD \u2014 '+x.t,sub:'Owned vs Rental vs Assets \u00b7 '+today(),cols:cols3(first,r=>x.name?r.name:r.k),rows:x.rows,kpis:[{label:'Rows',value:x.rows.length},{label:'Total Qty',value:N(x.rows.reduce((z,r)=>z+r.tq,0))}]})};
 window.cmpSavList=function(){const{f}=cmpData(),sv=cmpSaving(f.Rental);window.__cmpSv=sv;modal(`<div style="display:flex;gap:10px"><div style="flex:1"><h3>Potential saving &mdash; rent / month</h3><div class="sub">Rented items whose code also has an idle balance from closed PRs. Covered qty = the smaller of the two.</div></div><button class="sm" onclick="cmpSavXlsx()">&#8681; Excel</button><button class="x" onclick="advClose()">&times;</button></div><div class="kp" style="margin-top:12px">${tile('Items',N(sv.n),'var(--ac)')}${tile('Units coverable',N(sv.u),'var(--gr)')}${tile('Saving EGP / month',N(sv.e),'var(--gr)')}</div>${sv.rows.length?`<div class="tw"><table><tr><th>Code</th><th>Description</th><th class="n">Rented qty</th><th class="n">Idle balance</th><th class="n">Coverable</th><th class="n">Saving / month</th></tr>${sv.rows.map(r=>`<tr><td class="mu">${E(r.k)}</td><td><b>${E(r.name)}</b></td><td class="n">${N(r.rq)}</td><td class="n">${N(r.idle)}</td><td class="n">${N(r.cov)}</td><td class="n" style="color:var(--gr)">${N(r.sv)}</td></tr>`).join('')}</table></div>`:'<div class="card sub">No rented item currently has an idle Owned balance.</div>'}`)};
-window.cmpSavXlsx=function(){const sv=window.__cmpSv;if(!sv||!window.hacXlsxTable)return;hacXlsxTable({title:'HAC \u00b7 PMV \u2014 Potential saving (rent per month)',sub:'Rented items with idle Owned balance \u00b7 '+today(),cols:[{h:'Code',g:r=>r.k,t:'t'},{h:'Description',g:r=>r.name,t:'t'},{h:'Rented qty',g:r=>r.rq,t:'i',s:true},{h:'Idle balance',g:r=>r.idle,t:'i',s:true},{h:'Coverable',g:r=>r.cov,t:'i',s:true},{h:'Saving / month',g:r=>r.sv,t:'m',s:true}],rows:sv.rows})};
+window.cmpSavXlsx=function(){const sv=window.__cmpSv;if(!sv||!window.hacXlsxTable)return;hacXlsxTable({title:'HAC \u00b7 SFD \u2014 Potential saving (rent per month)',sub:'Rented items with idle Owned balance \u00b7 '+today(),cols:[{h:'Code',g:r=>r.k,t:'t'},{h:'Description',g:r=>r.name,t:'t'},{h:'Rented qty',g:r=>r.rq,t:'i',s:true},{h:'Idle balance',g:r=>r.idle,t:'i',s:true},{h:'Coverable',g:r=>r.cov,t:'i',s:true},{h:'Saving / month',g:r=>r.sv,t:'m',s:true}],rows:sv.rows})};
 const pCols=()=>[{h:'#',g:(r,i)=>i+1,t:'t'},{h:'Project',g:r=>r.k,t:'t'},{h:'Type',g:typeOf,t:'t'},{h:'Owned qty',g:r=>r.oq,t:'z',s:true},{h:'Owned value',g:r=>r.ov,t:'z',s:true},{h:'Rental qty',g:r=>r.rq,t:'z',s:true},{h:'Rental / month',g:r=>r.rr,t:'z',s:true},{h:'Assets qty',g:r=>r.aq,t:'z',s:true},{h:'\u0394 qty (Rental - Owned)',g:r=>r.rq-r.oq,t:'z',s:true},{h:'Items in both',g:r=>r.shared,t:'z',s:true}],
  iCols=()=>[{h:'Code',g:r=>r.code,t:'t'},{h:'Description',g:r=>r.name,t:'t'},{h:'Where (project x qty)',g:r=>txt(r.pq),t:'t'},{h:'Owned qty',g:r=>r.oq,t:'z',s:true},{h:'Owned projects',g:r=>r.op,t:'z'},{h:'Rental qty',g:r=>r.rq,t:'z',s:true},{h:'Rental projects',g:r=>r.rp,t:'z'},{h:'Assets qty',g:r=>r.aq,t:'z',s:true},{h:'Assets projects',g:r=>r.ap,t:'z'},{h:'Total qty',g:r=>r.tq,t:'i',s:true},{h:'Projects',g:r=>r.tp,t:'i'}];
 function cmpScope(){return[PSEL!=='All'&&PSEL,C.mon!=='all'&&'Month: '+C.mon,C.od!=='all'&&'O.D: '+C.od].filter(Boolean).join(' \u00b7 ')||'All projects'}
-window.cmpPdf=function(){const{f}=cmpData(),T={};SR3.forEach(s=>T[s]=tot(f[s]));const it=C.tab==='items',rows=it?cmpItems(f):cmpProjects(f);if(!rows.length)return toast('Nothing to export');hacPdfTable({title:'HAC \u00b7 PMV \u2014 Owned vs Rental vs Assets by '+(it?'item':'project'),sub:cmpScope()+' \u00b7 '+today(),cols:it?iCols().map(c=>Object.assign({},c,{t:c.t==='z'?'i':c.t})):pCols().map(c=>Object.assign({},c,{t:c.t==='z'?'i':c.t})),rows,kpis:[{label:'Owned qty',value:N(T.Owned.q)},{label:'Rental qty',value:N(T.Rental.q)},{label:'Assets qty',value:N(T.Asset.q)},{label:'Rent / month',value:N(T.Rental.r)}]})};
-window.cmpXlsx=function(){if(!engineOk())return;const{f}=cmpData(),T={};SR3.forEach(s=>T[s]=tot(f[s]));const pr=cmpProjects(f),its=cmpItems(f);if(!pr.length)return toast('Nothing to export');const wb=new ExcelJS.Workbook(),sc=cmpScope()+' \u00b7 '+today();wb.creator='HAC PMV';wb.created=new Date();
- hacBuildXlsx({title:'HAC \u00b7 PMV \u2014 Owned vs Rental vs Assets by project',sub:sc,wb,sheetName:'By Project',cols:pCols(),rows:pr,kpis:[{label:'Owned qty',value:N(T.Owned.q)},{label:'Rental qty',value:N(T.Rental.q)},{label:'Assets qty',value:N(T.Asset.q)},{label:'Owned value',value:N(T.Owned.v)},{label:'Rent / Month',value:N(T.Rental.r)},{label:'Projects',value:pr.length+' ('+pr.filter(r=>r.types.length>1).length+' shared)'}]},ExcelJS);
- hacBuildXlsx({title:'HAC \u00b7 PMV \u2014 Owned vs Rental vs Assets by item',sub:sc,wb,sheetName:'By Item',cols:iCols(),rows:its},ExcelJS);
+window.cmpPdf=function(){const{f}=cmpData(),T={};SR3.forEach(s=>T[s]=tot(f[s]));const it=C.tab==='items',rows=it?cmpItems(f):cmpProjects(f);if(!rows.length)return toast('Nothing to export');hacPdfTable({title:'HAC \u00b7 SFD \u2014 Owned vs Rental vs Assets by '+(it?'item':'project'),sub:cmpScope()+' \u00b7 '+today(),cols:it?iCols().map(c=>Object.assign({},c,{t:c.t==='z'?'i':c.t})):pCols().map(c=>Object.assign({},c,{t:c.t==='z'?'i':c.t})),rows,kpis:[{label:'Owned qty',value:N(T.Owned.q)},{label:'Rental qty',value:N(T.Rental.q)},{label:'Assets qty',value:N(T.Asset.q)},{label:'Rent / month',value:N(T.Rental.r)}]})};
+window.cmpXlsx=function(){if(!engineOk())return;const{f}=cmpData(),T={};SR3.forEach(s=>T[s]=tot(f[s]));const pr=cmpProjects(f),its=cmpItems(f);if(!pr.length)return toast('Nothing to export');const wb=new ExcelJS.Workbook(),sc=cmpScope()+' \u00b7 '+today();wb.creator='HAC SFD';wb.created=new Date();
+ hacBuildXlsx({title:'HAC \u00b7 SFD \u2014 Owned vs Rental vs Assets by project',sub:sc,wb,sheetName:'By Project',cols:pCols(),rows:pr,kpis:[{label:'Owned qty',value:N(T.Owned.q)},{label:'Rental qty',value:N(T.Rental.q)},{label:'Assets qty',value:N(T.Asset.q)},{label:'Owned value',value:N(T.Owned.v)},{label:'Rent / Month',value:N(T.Rental.r)},{label:'Projects',value:pr.length+' ('+pr.filter(r=>r.types.length>1).length+' shared)'}]},ExcelJS);
+ hacBuildXlsx({title:'HAC \u00b7 SFD \u2014 Owned vs Rental vs Assets by item',sub:sc,wb,sheetName:'By Item',cols:iCols(),rows:its},ExcelJS);
  const long=[];its.forEach(it=>Object.keys(it.pq).forEach(p=>{const g=s=>it[s]&&it[s].pq[p]||0;long.push({code:it.code,name:it.name,p,oq:g('Owned'),rq:g('Rental'),aq:g('Asset')})}));
- hacBuildXlsx({title:'HAC \u00b7 PMV \u2014 item by project (qty per source)',sub:sc,wb,sheetName:'Item by Project',cols:[{h:'Code',g:r=>r.code,t:'t'},{h:'Description',g:r=>r.name,t:'t'},{h:'Project',g:r=>r.p,t:'t'},{h:'Owned',g:r=>r.oq,t:'z',s:true},{h:'Rental',g:r=>r.rq,t:'z',s:true},{h:'Assets',g:r=>r.aq,t:'z',s:true},{h:'Total qty',g:r=>r.oq+r.rq+r.aq,t:'i',s:true}],rows:long},ExcelJS);
+ hacBuildXlsx({title:'HAC \u00b7 SFD \u2014 item by project (qty per source)',sub:sc,wb,sheetName:'Item by Project',cols:[{h:'Code',g:r=>r.code,t:'t'},{h:'Description',g:r=>r.name,t:'t'},{h:'Project',g:r=>r.p,t:'t'},{h:'Owned',g:r=>r.oq,t:'z',s:true},{h:'Rental',g:r=>r.rq,t:'z',s:true},{h:'Assets',g:r=>r.aq,t:'z',s:true},{h:'Total qty',g:r=>r.oq+r.rq+r.aq,t:'i',s:true}],rows:long},ExcelJS);
  wb.calcProperties={fullCalcOnLoad:true};dlx(wb,`Formwork_Compare_Sources_${today()}.xlsx`)};
 /* ---- hook into the app ---- */
 const _sheet=sheet;sheet=function(s){return s==='cmp'?cmpPage():SRCS.includes(s)?advPage(s):_sheet(s)};
@@ -2973,14 +2989,14 @@ const _go=go;go=function(p){if(p!==PAGE){A=fresh();C=freshC();closeM()}return _g
  document.addEventListener('contextmenu',function(e){if(isV()&&!inF(e.target))e.preventDefault()});
  ['copy','cut','dragstart','selectstart'].forEach(function(n){document.addEventListener(n,function(e){if(isV()&&!inF(e.target))e.preventDefault()})});
  document.addEventListener('keydown',function(e){if(!isV())return;var k=(e.key||'').toLowerCase(),c=e.ctrlKey||e.metaKey;if(e.key==='F12'||(c&&(k==='s'||k==='u'||k==='p'))||(c&&e.shiftKey&&(k==='i'||k==='j'||k==='c'))){e.preventDefault();e.stopPropagation()}},true);
- document.addEventListener('keyup',function(e){if(isV()&&e.key==='PrintScreen'){try{navigator.clipboard.writeText('HAC \u00b7 PMV \u2014 confidential')}catch(x){}}});
+ document.addEventListener('keyup',function(e){if(isV()&&e.key==='PrintScreen'){try{navigator.clipboard.writeText('HAC \u00b7 SFD \u2014 confidential')}catch(x){}}});
  function idleOut(){try{toast('Signed out after '+IDLE_MIN+' min of inactivity')}catch(e){}try{if(typeof vClean==='function')vClean()}catch(e){}
   try{sessionStorage.removeItem('viewer_name');sessionStorage.removeItem('viewer_for')}catch(e){}
   try{firebase.auth().signOut().then(function(){setTimeout(function(){location.reload()},1200)})}catch(e){location.reload()}}
  function reset(){clearTimeout(timer);try{if(!firebase.auth().currentUser)return}catch(e){return}timer=setTimeout(idleOut,IDLE_MIN*60000)}
  ['mousemove','keydown','click','scroll','touchstart'].forEach(function(n){document.addEventListener(n,reset,{passive:true})});
  try{firebase.auth().onAuthStateChanged(reset)}catch(e){}
- try{console.log('%cHAC \u00b7 PMV','color:#f0a500;font-size:18px;font-weight:700');console.log('Confidential. Access is logged.')}catch(e){}
+ try{console.log('%cHAC \u00b7 SFD','color:#f0a500;font-size:18px;font-weight:700');console.log('Confidential. Access is logged.')}catch(e){}
 })();
 
 </script>
@@ -3207,7 +3223,7 @@ function pExport(){return exportDash()}
 /* ================= Project accounts: one login per project, PR page only, locked to that project ================= */
 let ACC={},ACN={},ACL=[],ACF=(()=>{try{return JSON.parse(localStorage.getItem('acc_cfg'))}catch(e){return null}})()||{dom:'gmail.com',pw:'{name}@123'};
 const accSlug=n=>String(n||'').toLowerCase().replace(/[^a-z0-9]/g,''),accName=n=>ACN[n]!=null?ACN[n]:accSlug(n),accEmail=n=>accName(n)+'@'+ACF.dom,accPw=n=>ACF.pw.split('{name}').join(accName(n)),accLive=()=>!!(window.firebase&&firebase.apps.length);
-async function accLoad(){if(!accLive())return;try{const sn=await firebase.firestore().collection('fs_users').get();ACC={};sn.forEach(d=>ACC[d.id]=d.data())}catch(e){toast('Could not read accounts: '+(e.message||e.code))}if(PAGE==='acc')draw()}
+async function accLoad(){if(!accLive())return;try{const sn=await firebase.firestore().collection('fs_users').get();ACC={};sn.forEach(d=>ACC[d.id]=d.data())}catch(e){toast('Could not read accounts: '+(e.message||e.code))}USERS=ACC;if(PAGE==='acc')draw()}
 function accState(n){const u=ACC[accEmail(n).toLowerCase()];return u?(u.project===n?'ok':'other'):'none'}
 function accPage(){ACL=Object.values(PJ).map(p=>p.name).sort((a,b)=>a.localeCompare(b));const live=accLive(),miss=ACL.filter(n=>accName(n)&&accState(n)==='none').length,ex=ACL[0]||'Mivida';
  return`<div class="bar"><h1>Project Accounts<small>One login per project &mdash; it opens the PR page only, locked to that project</small></h1><button class="sm" onclick="accCsv()">&#8681; Download credentials (CSV)</button><button class="btn" onclick="accAll()" ${live?'':'disabled'}>Create all missing (${miss})</button></div>
@@ -3243,7 +3259,7 @@ const cQty=m=>{const o=CALC.ov[m.code];if(o!==undefined&&o!=='')return Math.max(
 async function setCov(id,v){const m=MD[id];if(!m)return;const {id:_i,...r}=m;r.perM2=Math.max(0,+v||0);if(!r.perM2)delete r.perM2;await DB.set('fs_master',id,r);toast(m.code+': '+(r.perM2?r.perM2+' per m\u00b2':'rate removed'))}
 function calcOpen(){const gs=[...new Set(Object.values(MD).filter(m=>+m.perM2>0).map(m=>m.group))].sort();
  if(!gs.length)return toast('No item has a "Per m\u00b2" rate yet \u2014 add a "Per m\u00b2" column to the Master Data import first');
- CALC={group:gs.includes(GROUP)?GROUP:gs[0],parts:[{n:'',l:'',w:'',a:''}],ded:'',waste:5,ov:{},off:{}};calcDraw()}
+ CALC={group:gs.includes(GROUP)?GROUP:gs[0],parts:[{n:'',l:'',w:'',a:''}],ded:'',waste:(+SET.waste||0),ov:{},off:{}};calcDraw()}
 function calcClose(){const d=$('calc');d&&d.remove();CALC=null}
 function calcDraw(){let d=$('calc');if(!d){d=document.createElement('div');d.className='modal';d.id='calc';document.body.appendChild(d)}
  const gs=[...new Set(Object.values(MD).filter(m=>+m.perM2>0).map(m=>m.group))].sort(),pi=(i,k,ph,w)=>`<input type="number" min="0" step="any" placeholder="${ph}" value="${E(CALC.parts[i][k])}" oninput="CALC.parts[${i}].${k}=this.value;calcRes()" style="width:${w}px">`;
@@ -3326,6 +3342,93 @@ const areasView=p=>(p.areas||[]).length?`<div><div class="sec">رسومات ال
 /* viewers (anyone who is not Admin) cannot export: buttons are hidden by CSS and every export function refuses to run */
 (function(){const names=['exportDash','pExport','advXlsx','advPdf','advItemXlsx','advProjXlsx','execPdf','expExcel','expCSV','hacPdfTable','hacXlsxTable','hacBuildXlsx','hacXlsxMulti'];
  names.forEach(n=>{let f;try{f=window[n]}catch(e){}if(typeof f!=='function')return;window[n]=function(){if(!ISADMIN)return toast('التصدير للأدمن بس');return f.apply(this,arguments)}})})();
+</script>
+<style id="sfcsc">
+/* ===== الشدة المعدنية: قراءة أسرع للجداول ===== */
+.tw table td,.tw table th{font-variant-numeric:tabular-nums}
+.tw table td:first-child,.tw table th:first-child{position:sticky;inset-inline-start:0;background:var(--s)}
+.tw table td:first-child{z-index:2}
+.tw table th:first-child{background:var(--s2);z-index:3}
+.tw table tr.t td:first-child{background:var(--s2)}
+.tw table tr:hover td:first-child{background:var(--s2)}
+body.dense table{font-size:12px}
+body.dense .tw table td{padding:4px 7px}
+body.dense .tw table th{padding:6px 7px}
+body.dense .k{padding:7px 10px}
+body.dense .k b{font-size:19px}
+body.dense .dc{padding:9px 11px}
+body.dense .dc b{font-size:20px}
+</style>
+<script>
+/* ===== إعدادات الشدة المعدنية: افتراضيات محفوظة على الجهاز + قراءة نقص الكتالوج ===== */
+const DEF_SET={months:6,waste:5,tdDays:14,dense:false},SETKEY='hac_set_v1';
+const SETL={months:'مدة الإيجار الافتراضية (شهور)',waste:'نسبة الهالك %',tdDays:'تنبيه بنود To decide (أيام)',dense:'كثافة الجداول'};
+let SETOPEN=false;
+function loadSet(){try{const o=JSON.parse(localStorage.getItem(SETKEY)||'{}');return Object.assign({},DEF_SET,(o&&typeof o==='object')?o:{})}catch(e){return Object.assign({},DEF_SET)}}
+let SET=loadSet();
+function applySet(){document.body.classList.toggle('dense',!!SET.dense)}
+function saveSet(){try{localStorage.setItem(SETKEY,JSON.stringify(SET))}catch(e){}applySet()}
+function setSet(k,v){if(k==='dense')SET.dense=!!v;else{const n=+v;if(!isFinite(n)||n<0)return;SET[k]=n}saveSet();renderSet();toast('اتحفظ: '+(SETL[k]||k))}
+function setProf(){const md=Object.values(MD),ln=Object.values(LN),prs=Object.values(PRS),c={},g={};
+ ln.forEach(l=>{const k=(+l.mo)||(+((PRS[l.pr]||{}).months))||0;if(k>0)c[k]=(c[k]||0)+1});
+ md.forEach(m=>{const x=m.group||'Other';g[x]=(g[x]||0)+1});
+ const dk=Object.keys(c).sort((a,b)=>c[b]-c[a])[0];
+ return{n:md.length,ng:Object.keys(g).length,groups:Object.keys(g).sort((a,b)=>g[b]-g[a]).slice(0,8),ln:ln.length,prs:prs.length,
+  dur:dk?+dk:0,durN:dk?c[dk]:0,avg:prs.length?ln.length/prs.length:0,
+  noPrice:md.filter(m=>!(+m.price>0)).length,noWeight:md.filter(m=>!(+m.weight>0)).length,
+  noRent:md.filter(m=>!(+m.ext>0)&&!(+m.rent>0)).length,noM2:md.filter(m=>!(+m.perM2>0)).length,
+  noSap:md.filter(m=>!String(m.sap||'').trim()).length,
+  invExt:md.filter(m=>+m.ext>0&&+m.rent>0&&+m.ext<+m.rent).length}}
+function renderSet(){if(!SETOPEN)return;const p=setProf(),gap=(lbl,n)=>n?`<tr><td>${lbl}</td><td class="n" style="color:var(--ac);font-weight:700">${N(n)}</td><td><button class="btn sm" onclick="closeDr();openImport('md')">صلّح</button></td></tr>`:'';
+ $('drin').innerHTML=`<div class="drh"><div class="r1"><h3>⚙ إعدادات الشدة المعدنية<small>محفوظة على الجهاز ده · الافتراضيات بتوفر وقت في كل PR</small></h3><button class="btn sm ic" aria-label="إغلاق" onclick="closeDr()">✕</button></div></div>
+ <div class="drb">
+ <div class="dk">
+  <div class="dc" style="--c:var(--bl)"><label>أصناف الكتالوج</label><b>${N(p.n)}</b><small>${N(p.ng)} مجموعة</small></div>
+  <div class="dc" style="--c:var(--ac)"><label>المدة الشائعة</label><b>${p.dur||'—'}</b><small>${p.dur?p.dur+' شهر · '+N(p.durN)+' بند':'لسه مفيش بنود'}</small></div>
+  <div class="dc" style="--c:var(--gr)"><label>بنود / PR</label><b>${N1(p.avg)}</b><small>${N(p.ln)} بند على ${N(p.prs)} PR</small></div>
+ </div>
+ <div><div class="sec">الافتراضيات</div><div class="fg">
+  <div class="fl"><label>${SETL.months}</label><input type="number" min="1" step="1" value="${SET.months}" onchange="setSet('months',this.value)"><div style="font-size:11px;color:var(--dim);margin-top:3px">بتتعبّى لوحدها في أي PR جديد</div></div>
+  <div class="fl"><label>${SETL.waste}</label><input type="number" min="0" step="0.5" value="${SET.waste}" onchange="setSet('waste',this.value)"><div style="font-size:11px;color:var(--dim);margin-top:3px">تبدأ بيها حاسبة المساحة</div></div>
+  <div class="fl"><label>${SETL.tdDays}</label><input type="number" min="1" step="1" value="${SET.tdDays}" onchange="setSet('tdDays',this.value)"><div style="font-size:11px;color:var(--dim);margin-top:3px">بنود To decide أقدم من كده تظهر في جودة البيانات</div></div>
+  <div class="fl"><label>${SETL.dense}</label><select onchange="setSet('dense',this.value==='1')"><option value="0" ${SET.dense?'':'selected'}>مريح</option><option value="1" ${SET.dense?'selected':''}>مضغوط (بيانات أكتر على الشاشة)</option></select><div style="font-size:11px;color:var(--dim);margin-top:3px">بيغيّر تباعد الجداول والكروت</div></div>
+ </div></div>
+ <div><div class="sec">نقص في كتالوج الأصناف</div>
+ <table style="min-width:0"><tr><th>الناقص</th><th class="n">صنف</th><th></th></tr>${gap('بدون سعر شراء',p.noPrice)}${gap('بدون وزن',p.noWeight)}${gap('بدون إيجار داخلي / خارجي',p.noRent)}${gap('بدون معدل لكل م²',p.noM2)}${gap('بدون FULL SERIAL (كود SAP)',p.noSap)}${gap('إيجار خارجي أقل من الداخلي',p.invExt)}</table>
+ ${(p.noPrice||p.noWeight||p.noRent||p.noM2||p.noSap||p.invExt)?'<div class="note">النقص ده بيخلي القيمة أو الوزن أو الإيجار يطلعوا ناقصين في التقارير، وحاسبة المساحة مش بتغطي كل البنود. «إيجار خارجي أقل من الداخلي» معناها إن تأجير الصنف لبره أرخص من تحميله داخليًا — راجع السعر في ملف الأسعار.</div>':'<div class="note gr">الكتالوج كامل: سعر ووزن وإيجار ومعدل لكل م² ✓</div>'}</div>
+ <div class="note">المجموعات في الكتالوج: ${p.groups.length?p.groups.map(g=>E(g)).join(' · '):'—'}</div>
+ </div>
+ <div class="drf"><button class="btn p" onclick="autoTune()">⚡ اضبط على بياناتي</button><button class="btn" onclick="resetSet()">رجّع الافتراضي</button><span class="sp"></span><button class="btn" onclick="closeDr();MODE='qual';render()">جودة البيانات</button><button class="btn" onclick="closeDr()">إغلاق</button></div>`}
+function openSet(){SETOPEN=true;DR=null;FORM=true;renderSet();$('scrim').classList.add('open');$('dr').classList.add('open')}
+function autoTune(){const p=setProf(),ch=[];
+ if(p.dur&&+SET.months!==p.dur){SET.months=p.dur;ch.push('المدة → '+p.dur+' شهر')}
+ if(p.n>=250&&!SET.dense){SET.dense=true;ch.push('الجداول → مضغوط')}
+ saveSet();renderSet();toast(ch.length?'اتظبطت على بياناتك: '+ch.join(' · '):'الإعدادات مناسبة لبياناتك بالفعل')}
+function resetSet(){SET=Object.assign({},DEF_SET);saveSet();renderSet();toast('رجعت للافتراضي')}
+applySet();
+</script>
+<script>
+/* ===== إضافات: اختصارات كيبورد + نسخة احتياطية JSON ===== */
+(function(){'use strict';if(window.__HAC_BLOCKED)return;
+ var MODES=['dash','board','bal','reg','mv','ven','save','qual','audit'];
+ function typing(e){var f=function(x){return !!x&&(/^(INPUT|TEXTAREA|SELECT)$/.test(x.tagName||'')||!!x.isContentEditable)};return f(e.target)||f(document.activeElement)}
+ function busy(){var d=$('dr');return !!(d&&d.classList.contains('open'))||!!document.querySelector('.modal')}
+ function setMode(m){if((m==='audit'||m==='ven')&&!ISADMIN)return toast('الصفحة دي للأدمن بس');if(m==='audit')AUD=null;MODE=m;render()}
+ document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'){if(RFOPEN)toggleRaf(false);var mm=$('acctMenu');if(mm)mm.classList.remove('open');if(KPO!=null)kpClose();return}
+  if(e.ctrlKey||e.metaKey||e.altKey||typing(e)||busy())return;
+  if(/^[1-9]$/.test(e.key)){e.preventDefault();setMode(MODES[+e.key-1]);return}
+  if(e.key==='/'){e.preventDefault();var q=$('q');if(q&&q.focus)q.focus()}
+ },true);
+ window.backupJson=function(){if(!ISADMIN)return toast('للأدمن بس');
+  var cols={fs_master:Object.assign({},MD,VND),fs_project:PJ,fs_pr:PRS,fs_line:LN,fs_doc:DOC,fs_dline:DL};
+  var out={app:'HAC · SFD',at:new Date().toISOString(),by:me(),project:PSEL,data:{}},n=0;
+  Object.keys(cols).forEach(function(c){var o={};Object.values(cols[c]||{}).forEach(function(d){var x=Object.assign({},d),id=d.id||('X'+(++n));delete x.id;o[id]=x});out.data[c]=o;});
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));
+  a.download='HAC-SFD-backup-'+today()+'.json';document.body.appendChild(a);a.click();
+  setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},1500);
+  toast('نزلت نسخة احتياطية · '+n+' مستند');};
+})();
 </script>
 </body>
 </html>
