@@ -2857,7 +2857,8 @@ function linesHtml(s){const rows=base(s).filter(l=>!A.q||(l.prNo+l.code+l.name+l
 /* ---- page ---- */
 function advPage(s){const rows=base(s),T=tot(rows),k=(lb,v,c,sub,on)=>`<div class="k" style="--c:${c};cursor:pointer" onclick="${on}"><label>${lb}</label><div>${v}</div>${sub?`<span class="sub">${sub}</span>`:''}</div>`,pj=['All',...new Set(rowsOf(s).map(l=>l.project).filter(Boolean))].sort();
  const nm=A.item!=null?((rowsOf(s).find(l=>ik(l)===A.item)||{}).name||A.item):'',chips=[['item','Item',nm],['proj','Project',A.proj],['grp','Group',A.grp],['od','Director',A.od],['mon','Month',A.mon]].filter(x=>A[x[0]]!=null);
- return`<div class="bar"><h1>${SL[s]} &mdash; Executive Dashboard<small>${PSEL==='All'?'All projects':E(PSEL)} &middot; ${N(rows.length)} lines &middot; click a card, chart bar or table row to drill down</small></h1><button class="sm" onclick="advPdf('${s}')">&#8681; PDF</button><button class="sm" onclick="advXlsx('${s}')">&#8681; Excel (full dashboard)</button></div>
+ const MST=s==='Rental'?'Master Rental':s==='Owned'?'Master Owned':s==='Asset'?'Master Assets':SL[s];
+ return`<div class="bar"><h1>${MST} &mdash; Executive Dashboard<small>${PSEL==='All'?'All projects':E(PSEL)} &middot; ${N(rows.length)} lines &middot; click a card, chart bar or table row to drill down</small></h1><button class="sm" onclick="advPdf('${s}')">&#8681; PDF</button><button class="sm" onclick="advXlsx('${s}')">&#8681; Excel (full dashboard)</button></div>
  <div class="tools"><select onchange="PSEL=this.value;draw()">${pj.map(p=>`<option ${p===PSEL?'selected':''}>${E(p)}</option>`).join('')}</select><div class="chips">${['All','Delivery open','Return open','Closed'].map(x=>`<button class="${x===SS?'on':''}" onclick="SS='${x}';draw()">${x}</button>`).join('')}</div>${chips.map(c=>`<span class="adv-chip" onclick="advSet('${c[0]}','${enc(A[c[0]])}')">${c[1]}: <b>${E(c[2])}</b> &#10005;</span>`).join('')}${chips.length?'<button class="sm dg" onclick="advClear()">Clear all</button>':''}</div>
  <div class="kp">${k('Lines',N(T.n),'var(--mu)','','advTab(\'lines\')')}${k('Distinct items',N(T.it.size),'var(--ac)','click: items','advTab(\'items\')')}${k('Projects',N(T.pj.size),'var(--gr)','click: projects','advTab(\'projects\')')}${k('Total qty',N(T.q),'var(--bl)','click: chart by qty','advMet(\'q\')')}${k('Weight (ton)',N1(T.w/1000),'var(--gr)','','')}${k('Purchase value',ab(T.v),'var(--pu)','EGP &middot; chart by value','advMet(\'v\')')}${k('Rent / month',ab(T.r),'var(--rd)','EGP &middot; chart by rent','advMet(\'r\')')}${k('Rent total',ab(T.rt),'var(--rd)','rent &times; months','')}</div>
  <div class="tools"><span class="sub">Charts &amp; bars by:</span><div class="chips">${Object.keys(MET).map(m=>`<button class="${m===A.met?'on':''}" onclick="advMet('${m}')">${MET[m][0]}</button>`).join('')}</div></div>
@@ -3406,6 +3407,249 @@ function autoTune(){const p=setProf(),ch=[];
  saveSet();renderSet();toast(ch.length?'tuned to your data: '+ch.join(' · '):'Settings already fit your data')}
 function resetSet(){SET=Object.assign({},DEF_SET);saveSet();renderSet();toast('back to defaults')}
 applySet();
+</script>
+<script>
+/* ================= Bulk Owned Search: paste item codes, see where the owned quantity sits ================= */
+(function(){'use strict';
+try{RO_PG.push('bulk')}catch(e){}
+var BQ='';
+function codes(t){return String(t||'').split(/[\s,;\t]+/).map(function(s){return s.trim()}).filter(function(s){return s&&!/^\d{1,3}$/.test(s)})}
+function pool(){
+ var o={};
+ Object.keys(LN||{}).forEach(function(k){
+  var l=LN[k],s=l.src||'TBD';if(s!=='Owned'&&s!=='Asset')return;
+  var q=+l.qty||0;if(!q)return;
+  var md=(MD||{})[l.code]||{};
+  var e=o[l.code]||(o[l.code]={code:l.code,sap:l.sap||md.sap||'',name:l.name||md.name||'',group:l.group||md.group||'',price:+l.price||+md.price||0,rent:+l.rent||+md.rent||0,own:0,asset:0,proj:{},prs:{},last:''});
+  if(s==='Asset')e.asset+=q;else e.own+=q;
+  var p=l.project||'-';e.proj[p]=(e.proj[p]||0)+q;
+  e.prs[l.prNo||l.pr||'-']=1;
+  if((l.date||'')>e.last)e.last=l.date||'';
+ });
+ return o;
+}
+function results(){
+ var P=pool(),tok=codes(BQ),all=Object.keys(P).map(function(k){return P[k]}),rows=[],hit={},miss=[];
+ if(!tok.length)return{rows:all.sort(function(a,b){return (b.own+b.asset)-(a.own+a.asset)||String(a.code).localeCompare(String(b.code))}),miss:[]};
+ tok.forEach(function(t){
+  var q=t.toLowerCase(),f=false;
+  all.forEach(function(e){
+   if((e.code||'').toLowerCase()===q||(e.sap||'').toLowerCase()===q||(e.code||'').toLowerCase().indexOf(q)===0||(e.name||'').toLowerCase().indexOf(q)>=0){f=true;if(!hit[e.code]){hit[e.code]=1;rows.push(e)}}
+  });
+  if(!f)miss.push(t);
+ });
+ return{rows:rows,miss:miss};
+}
+function idleOf(c){try{var i=idleMapV()[c];return i?i.t:0}catch(e){return 0}}
+function where(e){
+ return Object.keys(e.proj).sort(function(a,b){return e.proj[b]-e.proj[a]}).slice(0,4).map(function(p){
+  return '<span class="adv-pill">'+E(p)+' <b>'+N(e.proj[p])+'</b></span>';
+ }).join(' ')+(Object.keys(e.proj).length>4?' <span class="adv-pill mu">+'+(Object.keys(e.proj).length-4)+'</span>':'');
+}
+function body(){
+ var r=results(),rows=r.rows,own=0,ast=0,val=0,prj={},idl=0;
+ rows.forEach(function(e){own+=e.own;ast+=e.asset;val+=(e.own+e.asset)*e.price;idl+=idleOf(e.code);Object.keys(e.proj).forEach(function(p){prj[p]=1})});
+ var k=function(l,v,c,s){return '<div class="k" style="--c:'+c+'"><label>'+l+'</label><div>'+v+'</div>'+(s?'<span class="sub">'+s+'</span>':'')+'</div>'};
+ var tb=rows.length?'<div class="tw"><table><tr><th>Code</th><th>SAP</th><th>Description</th><th>Group</th><th class="n">Owned</th><th class="n">Assets</th><th class="n">Projects</th><th>Where (project &times; qty)</th><th class="n">Idle in store</th><th class="n">Value EGP</th><th class="n">Rent / mo</th><th>Last PR</th></tr>'+
+  rows.slice(0,600).map(function(e){
+   var enc=encodeURIComponent(e.code);
+   return '<tr class="cl" onclick="bulkOpen(decodeURIComponent(\''+enc+'\'))"><td><b>'+E(e.code)+'</b></td><td class="mu">'+E(e.sap||'-')+'</td><td>'+E(e.name||'-')+'</td><td class="mu">'+E(e.group||'-')+'</td><td class="n"><b style="color:var(--gr)">'+N(e.own)+'</b></td><td class="n">'+N(e.asset)+'</td><td class="n">'+Object.keys(e.proj).length+'</td><td>'+where(e)+'</td><td class="n">'+(idleOf(e.code)?'<b style="color:var(--ac)">'+N(idleOf(e.code))+'</b>':'-')+'</td><td class="n">'+(e.price?N((e.own+e.asset)*e.price):'-')+'</td><td class="n">'+(e.rent?N((e.own+e.asset)*e.rent):'-')+'</td><td class="mu">'+E(e.last?D(e.last):'-')+'</td></tr>';
+  }).join('')+'<tr class="t"><td colspan="4">Total ('+rows.length+' items)</td><td class="n">'+N(own)+'</td><td class="n">'+N(ast)+'</td><td class="n">'+Object.keys(prj).length+'</td><td></td><td class="n">'+N(idl)+'</td><td class="n">'+N(val)+'</td><td></td><td></td></tr></table></div>':'<div class="card sub">No owned item matches these codes. Owned lines are the PR lines whose source is Owned or Assets.</div>';
+ var ms=r.miss.length?'<div class="note" style="color:var(--rd)">Not found in owned stock: '+r.miss.slice(0,40).map(E).join(', ')+(r.miss.length>40?' +'+(r.miss.length-40):'')+'</div>':'';
+ return '<div class="kp">'+k('Codes searched',String(codes(BQ).length||'all'),'var(--ac)','')+k('Items found',N(rows.length),'var(--gr)','')+k('Owned qty',N(own),'var(--gr)','')+k('Assets qty',N(ast),'var(--pu)','')+k('Projects',N(Object.keys(prj).length),'var(--bl)','')+k('Idle in store',N(idl),'var(--ac)','reuse first')+k('Owned value',N(val),'var(--mu)','EGP')+'</div>'+ms+tb;
+}
+var encTxt=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
+window.bulkBody=body;
+window.bulkSet=function(v){BQ=v||'';var e=document.getElementById('bres');if(e)e.innerHTML=body()};
+window.bulkAll=function(){BQ='';var t=document.getElementById('bq');if(t)t.value='';var e=document.getElementById('bres');if(e)e.innerHTML=body()};
+window.bulkOpen=function(c){try{var rs=Object.keys(LN).map(function(k){return LN[k]}).filter(function(l){return l.code===c&&(l.src==='Owned'||l.src==='Asset')});if(rs.length&&rs[0].pr)openPR(rs[0].pr)}catch(e){}};
+window.bulkXlsx=function(){
+ var rows=results().rows;if(!rows.length)return toast('Nothing to export');
+ if(!window.XLSX)return toast('Excel library did not load — check the connection');
+ var r=rows.map(function(e){return{Code:e.code,SAP:e.sap,Description:e.name,Group:e.group,'Owned qty':e.own,'Assets qty':e.asset,Projects:Object.keys(e.proj).length,Where:Object.keys(e.proj).sort(function(a,b){return e.proj[b]-e.proj[a]}).map(function(p){return p+' ('+e.proj[p]+')'}).join('; '),'Idle in store':idleOf(e.code),'Unit price EGP':e.price,'Value EGP':(e.own+e.asset)*e.price,'Rent / month':(e.own+e.asset)*e.rent,'Last PR':e.last||''}});
+ var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(r),'Bulk Owned');XLSX.writeFile(wb,'SFD_Bulk_Owned_Search_'+new Date().toISOString().slice(0,10)+'.xlsx');
+};
+window.bulkPage=function(){
+ return '<div class="bar"><h1>Bulk Owned Search<small>Paste a list of item codes (one per line, or separated by commas) and see where the owned quantity sits &mdash; project by project, with idle stock and value. Leave it empty to list every owned item.</small></h1><button class="sm" onclick="bulkXlsx()">&#8681; Excel</button><button class="sm" onclick="bulkAll()">Show all owned items</button></div>'+
+ '<div class="hd" style="margin-bottom:10px"><div style="flex:1"><label>Item codes</label><textarea id="bq" rows="3" placeholder="SF-1001&#10;SF-1002, SF-1003&#10;Steel prop" oninput="bulkSet(this.value)" style="width:100%;font-family:\'JetBrains Mono\',monospace">'+encTxt(BQ)+'</textarea></div></div>'+
+ '<div id="bres">'+body()+'</div>';
+};
+var _d=draw;
+draw=function(){if(PAGE!=='bulk')return _d.apply(this,arguments);var pg=$('pg');if(!pg)return;CF=G;try{pjl()}catch(e){}pg.innerHTML=window.bulkPage()};
+})();
+</script>
+<style id="shellcss">
+/* ===== portal shell: grouped sidebar, scope pill, live ticker, sticky columns ===== */
+.snav{flex:0 0 216px;display:flex;flex-direction:column;background:var(--s);border:1px solid var(--bd);border-radius:12px;padding:8px 7px;overflow:hidden;min-height:0}
+.snav .snsc{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:1px;padding-bottom:74px;scrollbar-width:thin;scrollbar-color:var(--bd) transparent}
+.snav .snsc::-webkit-scrollbar{width:6px}
+.snav .snsc::-webkit-scrollbar-thumb{background:var(--bd);border-radius:3px}
+.snav h5{font:800 9.5px Inter;letter-spacing:1px;text-transform:uppercase;color:var(--ac);padding:0 7px;margin:8px 0 2px;display:flex;align-items:center;gap:7px}
+.snav h5:first-child{margin-top:0}
+.snav h5 i{flex:1;height:1px;background:var(--bd)}
+.snav button{display:flex;align-items:center;gap:7px;width:100%;text-align:left;padding:5px 8px;border:1px solid transparent;border-radius:7px;background:none;color:var(--mu);font:600 12px Inter;cursor:pointer;transition:.15s}
+.snav button:hover{background:var(--s2);color:var(--tx)}
+.snav button.on{background:rgba(240,165,0,.1);border-color:rgba(240,165,0,.26);color:var(--ac);font-weight:700}
+.snav button .nic{width:15px;text-align:center;flex:none;font-size:12px;opacity:.9}
+.snav button .cnt{margin-left:auto;font:700 10.5px 'JetBrains Mono';color:var(--dim);background:var(--s2);border:1px solid var(--bd);border-radius:99px;padding:0 6px;line-height:1.5}
+.snav button.on .cnt{color:var(--ac);border-color:rgba(240,165,0,.3)}
+@media(max-width:1180px){.snav{display:none}}
+@media(min-width:1181px){body.has-snav #modes,body.has-snav #pgsel{display:none!important}}
+/* one project picker only: the scope pill replaces the old bar select and the per-page project selects */
+body.has-snav #gp,body.has-snav .tools>select{display:none!important}
+.scoppill{background:rgba(240,165,0,.1);border:1px solid rgba(240,165,0,.32);color:var(--ac);padding:0 11px;height:30px;border-radius:99px;font:800 11px Inter;white-space:nowrap;cursor:pointer;transition:.2s;display:inline-flex;align-items:center;gap:6px;max-width:210px}
+.scoppill:hover{border-color:var(--ac);background:rgba(240,165,0,.18)}
+.scoppill span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.scoppill::after{content:'▾';font-size:9px;opacity:.75;flex:none}
+@media(max-width:760px){.scoppill{max-width:110px}}
+.spick{position:fixed;inset:0;z-index:980;background:rgba(5,8,12,.66);backdrop-filter:blur(3px);display:flex;align-items:flex-start;justify-content:center;padding:90px 16px 24px}
+.spick-c{background:var(--s);border:1px solid var(--ac);border-radius:12px;width:min(430px,100%);max-height:74vh;overflow:auto;box-shadow:0 22px 60px rgba(0,0,0,.6)}
+.spick-h{position:sticky;top:0;background:var(--s);border-bottom:1px solid var(--bd);padding:11px 14px;display:flex;align-items:center;gap:9px}
+.spick-h b{font:800 12.5px Inter;flex:1}
+.spick-h b small{display:block;font:500 10.5px 'JetBrains Mono';color:var(--dim)}
+.spick-o{display:flex;align-items:center;gap:9px;padding:9px 14px;border-bottom:1px solid var(--s3);cursor:pointer;font:600 12.5px Inter;color:var(--tx);border-left:3px solid transparent}
+.spick-o:hover{background:var(--s2)}
+.spick-o.on{background:rgba(240,165,0,.09);border-left-color:var(--ac);color:var(--ac);font-weight:700}
+.spick-o .pc{margin-left:auto;font:700 10.5px 'JetBrains Mono';color:var(--dim);background:var(--s2);border:1px solid var(--bd);border-radius:99px;padding:0 7px}
+.tick{flex:none;display:flex;align-items:center;background:#001424;border:1px solid var(--bd);border-radius:var(--r);height:32px;overflow:hidden;font-size:12.5px}
+.tick .tkl{background:var(--s2);color:var(--ac);height:100%;display:flex;align-items:center;padding:0 11px;font:800 10px Inter;letter-spacing:.8px;border-right:1px solid var(--bd);flex:none}
+.tick .tkw{flex:1;overflow:hidden;white-space:nowrap}
+.tick .tkm{display:inline-block;padding-left:100%;animation:tk 70s linear infinite;color:#cfd6df}
+.tick:hover .tkm{animation-play-state:paused}
+@keyframes tk{to{transform:translateX(-100%)}}
+.tw table th:first-child{position:sticky;left:0;z-index:3;background:var(--s2);box-shadow:1px 0 0 var(--bd)}
+.tw table td:first-child{position:sticky;left:0;z-index:1;background:var(--s);box-shadow:1px 0 0 var(--s3)}
+.tw table tr:hover td:first-child{background:var(--s2)}
+.tw table tr.t td:first-child{background:var(--s2)}
+@media(max-width:1180px){.tw table th:first-child,.tw table td:first-child{position:static;box-shadow:none}}
+</style>
+<script>
+/* ===== portal shell: keeps every SFD page, adds the reference app's navigation chrome ===== */
+(function(){"use strict";
+if(window.__HAC_BLOCKED)return;
+var NAV=[
+ ["Command",[["m","dash","◈","Dashboard"],["p","exec","▤","Executive Summary"],["p","cmp","⇄","Compare Sources"]]],
+ ["Workflow",[["m","board","▦","Workflow Board"],["p","pdash","◫","Project View"],["p","acc","◍","Project Accounts"]]],
+ ["Register",[["m","reg","≡","PR Register"],["m","mv","⇢","Movements"],["m","bal","◧","Balances"]]],
+ ["Documents",[["p","dr","⇪","Delivery / Return"],["p","trn","⇄","Transfer Request"],["p","po","₪","Rental PO (Ext)"],["p","pn","◷","Delivery Plan"]]],
+ ["Catalogue",[["p","TBD","?","To Decide"],["p","pl","▥","Plan Board"]]],
+ ["Masters",[["p","Owned","●","Master Owned"],["p","Rental","◐","Master Rental"],["p","Asset","◆","Master Assets"]]],
+ ["Search",[["p","bulk","⌕","Bulk Owned Search"]]],
+ ["Control",[["m","ven","⌂","Suppliers"],["m","save","£","Saving"],["m","qual","⚑","Data Quality"],["m","audit","◔","Log"]]]
+];
+var ADM={"ven":1,"audit":1};
+function n(v){return v?(v>999?(Math.round(v/100)/10)+"k":String(v)):""}
+function cnt(id){
+ try{
+  var P=Object.values(PRS||{}),L=Object.values(LN||{});
+  if(id==="dash"||id==="reg"||id==="exec")return n(P.length);
+  if(id==="board")return n(P.filter(function(p){return !p.closed}).length);
+  if(id==="bal")return n(Object.keys(idleMapV()).length);
+  if(id==="TBD")return n(L.filter(function(l){return (l.src||"TBD")==="TBD"}).length);
+  if(id==="Owned"||id==="Rental"||id==="Asset")return n(L.filter(function(l){return l.src===id}).length);
+  if(id==="bulk"){var s={};L.forEach(function(l){if(l.src==="Owned"||l.src==="Asset")s[l.code]=1});return n(Object.keys(s).length)}
+  if(id==="ven")return n(Object.keys(VND||{}).length);
+  if(id==="mv")return n(Object.keys(DL||{}).length);
+  if(id==="audit")return n((AUD||[]).length);
+ }catch(e){}
+ return "";
+}
+function ensureNav(){
+ var w=document.querySelector(".work");if(!w)return null;
+ var s=document.getElementById("snav");
+ if(!s){s=document.createElement("aside");s.id="snav";s.className="snav";w.insertBefore(s,w.firstChild)}
+ var h="";
+ NAV.forEach(function(g){
+  var items=g[1].filter(function(it){return ISADMIN||!ADM[it[1]]});
+  if(!items.length)return;
+  h+='<h5>'+g[0]+'<i></i></h5>';
+  items.forEach(function(it){
+   h+='<button data-kind="'+it[0]+'" data-id="'+it[1]+'" onclick="navGo(this)" title="'+it[3]+'"><span class="nic">'+it[2]+'</span><span>'+it[3]+'</span><b class="cnt">'+cnt(it[1])+'</b></button>';
+  });
+ });
+ h='<div class="snsc">'+h+'</div>';
+ if(s._h!==h){var sc0=s.querySelector('.snsc'),tp0=sc0?sc0.scrollTop:0;s.innerHTML=h;s._h=h;var sc1=s.querySelector('.snsc');if(sc1)sc1.scrollTop=tp0}
+ document.body.classList.add("has-snav");
+ return s;
+}
+window.navGo=function(b){
+ var k=b.getAttribute("data-kind"),id=b.getAttribute("data-id");
+ if(ADM[id]&&!ISADMIN)return toast("This page is admin-only");
+ if(k==="m"){if(id==="audit")AUD=null;MODE=id;render()}
+ else{go(id)}
+};
+function navSync(){
+ var s=ensureNav();if(!s)return;
+ var on=(MODE==="pg")?PAGE:MODE;
+ [].forEach.call(s.querySelectorAll("button[data-id]"),function(b){b.classList.toggle("on",b.getAttribute("data-id")===on)});
+}
+function ensurePill(){
+ var t=document.querySelector(".top");if(!t||document.getElementById("scoppill"))return;
+ var b=document.createElement("button");b.id="scoppill";b.className="scoppill";b.title="Scope — every page follows the project picked here";
+ b.innerHTML='<span id="splb">All projects</span>';
+ b.onclick=function(){window.scopePick()};
+ var seg=document.getElementById("modes");t.insertBefore(b,seg||null);
+}
+function pillSync(){
+ var l=document.getElementById("splb");if(l)l.textContent=(PSEL==="All"?"All projects":PSEL);
+}
+window.scopePick=function(){
+ var old=document.getElementById("spick");if(old)old.remove();
+ var m={},P=[];try{P=Object.values(PRS||{})}catch(e){}
+ P.forEach(function(p){var k=p.project||"—";m[k]=(m[k]||0)+1});
+ var list=Object.keys(m).sort();
+ var h='<div class="spick-c" onclick="event.stopPropagation()"><div class="spick-h"><b>Scope<small>picked project filters every page</small></b><button class="btn sm ic" onclick="document.getElementById(\'spick\').remove()">✕</button></div>';
+ h+='<div class="spick-o'+(PSEL==="All"?" on":"")+'" onclick="pickScope(\'All\')"><span>🌍</span><span>All projects</span><b class="pc">'+P.length+'</b></div>';
+ list.forEach(function(k){
+  h+='<div class="spick-o'+(PSEL===k?" on":"")+'" onclick="pickScope(this.getAttribute(\'data-p\'))" data-p="'+E(k)+'"><span>◫</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+E(k)+'</span><b class="pc">'+m[k]+'</b></div>';
+ });
+ if(!list.length)h+='<div style="padding:16px 14px;color:var(--dim);font-size:12.5px">No PRs loaded yet — the list fills the moment Firestore answers.</div>';
+ h+='</div>';
+ var box=document.createElement("div");box.className="spick";box.id="spick";box.innerHTML=h;
+ box.onclick=function(){box.remove()};
+ document.body.appendChild(box);
+};
+window.pickScope=function(p){
+ if(!p)return;PSEL=p;
+ var b=document.getElementById("spick");if(b)b.remove();
+ try{render()}catch(e){}
+};
+function ensureTick(){
+ var m=document.querySelector(".main");if(!m||document.getElementById("tick"))return;
+ var d=document.createElement("div");d.className="tick";d.id="tick";
+ d.innerHTML='<span class="tkl">LIVE</span><div class="tkw"><div class="tkm" id="tkm"></div></div>';
+ var bar=m.querySelector(".bar");m.insertBefore(d,bar||m.firstChild);
+}
+function tickSync(){
+ ensureTick();
+ var el=document.getElementById("tkm");if(!el)return;
+ var P=[],L=[],msgs=[];
+ try{P=Object.values(PRS||{});L=Object.values(LN||{})}catch(e){}
+ var open=P.filter(function(p){return !p.closed}).length;
+ msgs.push("<b>HAC SFD AI</b> · "+P.length+" PRs on the books · "+open+" still open");
+ var tbd=L.filter(function(l){return (l.src||"TBD")==="TBD"}).length;
+ if(tbd)msgs.push(tbd+" line(s) still To decide — open them and pick Owned / Rental / Assets");
+ var idle=0;try{idle=Object.keys(idleMapV()).length}catch(e){}
+ if(idle)msgs.push(idle+" item with an idle balance in store — reuse before renting");
+ var g={};
+ L.forEach(function(l){var k=(PRS[l.pr]||{}).group||"-";g[k]=(g[k]||0)+(+l.qty||0)});
+ var top=Object.keys(g).filter(function(x){return x!=="-"}).sort(function(a,b){return g[b]-g[a]})[0];
+ if(top)msgs.push("heaviest group: "+E(top)+" — "+g[top]+" pcs");
+ var due=L.filter(function(l){return l.src==="Rental"}).length;
+ if(due)msgs.push(due+" rental line(s) in the register");
+ msgs.push("press / to search · 1–9 to switch pages · ⇪ Upload sheets to refresh the catalogue");
+ var h=msgs.join(" &nbsp;•&nbsp; ");
+ if(el._h!==h){el.innerHTML=h;el._h=h}
+}
+var _rn=window.renderNow;
+window.renderNow=function(){
+ var r;try{r=_rn.apply(this,arguments)}catch(e){throw e}
+ try{navSync();pillSync();tickSync()}catch(e){}
+ return r;
+};
+function boot(){ensurePill();ensureNav();navSync();pillSync();tickSync()}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",boot);else boot();
+})();
 </script>
 <script>
 /* ===== Extras: keyboard shortcuts + JSON backup JSON ===== */
