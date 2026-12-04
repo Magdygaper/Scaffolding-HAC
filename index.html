@@ -526,7 +526,7 @@ body.is-viewer #pgsel,body.is-proj #pgsel{display:none}
 
 <header class="top">
   <div class="mark"><b>HAC</b></div>
-  <div class="bt"><b>HAC <i>SFD AI</i></b><small>STEEL FORMWORK · WORKFLOW &amp; AGENT</small> <small style="color:var(--ac);font-weight:700">v17 · 4 Dec</small></div>
+  <div class="bt"><b>HAC <i>SFD AI</i></b><small>STEEL FORMWORK · WORKFLOW &amp; AGENT</small> <small style="color:var(--ac);font-weight:700">v18 · 4 Dec</small></div>
   <div class="seg" id="modes">
     <button class="on" data-m="dash">Dashboard</button><button data-m="board">Workflow</button><button data-m="bal">Balances</button><button data-m="reg">PR Register</button><button data-m="mv">Movements</button><button data-m="ven">Suppliers</button><button data-m="save">Saving</button><button data-m="qual">Data Quality</button><button data-m="audit">Log</button>
   </div>
@@ -747,7 +747,7 @@ function start(){
    if(c==='fs_master'){MD={};VND={};Object.values(o).forEach(m=>{if(m.kind==='vendor')VND[m.id]=m;else MD[m.id]=m});try{vRebuild()}catch(e){}}
    if(c==='fs_project')PJ=o;
    if(c==='fs_pr')PRS=o;
-   if(c==='fs_line'){LN=o;TRK={};Object.values(o).forEach(l=>{(TRK[l.pr]=TRK[l.pr]||new Set()).add(l.src||'TBD')})}
+       if(c==='fs_line'){LN=o;TRK={};Object.values(o).forEach(l=>{(TRK[l.pr]=TRK[l.pr]||new Set()).add(l.src||'TBD')});scheduleSrcFix()}
    if(c==='fs_doc'){DOC=o;if(MYPROJ)dlSub()}
    if(c==='fs_dline')DL=o;
    VER++;syncClosed();if(!sn.metadata.fromCache)LAST=Date.now();liveStatus();render();
@@ -1126,8 +1126,14 @@ async function wipeAllData(){const n={pr:Object.keys(PRS).length,ln:Object.keys(
  const ops=[];Object.keys(LN).forEach(id=>ops.push(['d','fs_line',id]));Object.keys(PRS).forEach(id=>ops.push(['d','fs_pr',id]));Object.keys(DL).forEach(id=>ops.push(['d','fs_dline',id]));Object.keys(DOC).forEach(id=>ops.push(['d','fs_doc',id]));
  try{await DB.batch(ops);toast('تم مسح '+n.pr+' PR و '+n.doc+' وثيقة — ارفع الملفات من الأول')}catch(e){toast('فشل المسح: '+e.message)}}
 /* repair: lines imported by the previous build were saved as To Decide — put them back to Owned */
-async function fixImportedSrc(){const ls=Object.values(LN).filter(l=>(!l.src||l.src==='TBD'));
- if(!ls.length)return toast('مفيش بنود To Decide — كله مظبوط ✓');
+const srcFixList=()=>Object.values(LN).filter(l=>(l.by==='import'||!l.by)&&(!l.src||l.src==='TBD'));
+let SRCFIXDONE=false,SRCFIXT=null;
+function scheduleSrcFix(){if(SRCFIXDONE||!ISADMIN)return;clearTimeout(SRCFIXT);SRCFIXT=setTimeout(autoFixSrc,3000)}
+async function autoFixSrc(){if(SRCFIXDONE||!ISADMIN)return;const ls=srcFixList();if(!ls.length)return;SRCFIXDONE=true;
+ try{await DB.batch(ls.map(l=>['s','fs_line',l.id,{...l,src:'Owned'}]));toast('اتصلح تلقائيًا: '+ls.length+' بند رجع Owned بدل To Decide ✓')}
+ catch(e){SRCFIXDONE=false;toast('مش قادر يصلّح لوحده — افتح ⚙ الإعدادات ودوس 🔁 رجّع بنود To Decide لـ Owned')}}
+async function fixImportedSrc(){const ls=srcFixList();
+ if(!ls.length)return toast('مفيش بنود To Decide مستوردة — كله مظبوط ✓');
  if(!confirm('هتتحول '+ls.length+' بند من To Decide لـ Owned؟\n\nده بيرجّع البنود المستوردة لمصدرها الأصلي. لو في بنود أنت سايبها To Decide بقصد، ظبّطها بعد كده من الـPR.'))return;
  try{const ops=ls.map(l=>['s','fs_line',l.id,{...l,src:'Owned'}]);await DB.batch(ops);toast('تم — '+ls.length+' بند بقوا Owned. اعمل ريفريش')}catch(e){toast('فشل التعديل: '+e.message)}}
 let MDREP=false;function mdReplace(){MDREP=true;$('fmd').click()}
@@ -3430,6 +3436,11 @@ function renderSet(){if(!SETOPEN)return;const p=setProf(),gap=(lbl,n)=>n?`<tr><t
   <div class="dc" style="--c:var(--ac)"><label>Most common duration</label><b>${p.dur||'—'}</b><small>${p.dur?p.dur+' month · '+N(p.durN)+' item':'no items yet'}</small></div>
   <div class="dc" style="--c:var(--gr)"><label>items / PR</label><b>${N1(p.avg)}</b><small>${N(p.ln)} item on ${N(p.prs)} PR</small></div>
  </div>
+ <div><div class="sec">مصادر البنود في الداتا (لايف)</div>
+ ${(()=>{const ln=Object.values(LN),c=s=>ln.filter(l=>(l.src||'TBD')===s).length,q=s=>ln.filter(l=>(l.src||'TBD')===s).reduce((a,l)=>a+(+l.qty||0),0);
+  return`<table style="min-width:0"><tr><th>المصدر</th><th class="n">بنود</th><th class="n">كمية</th></tr>${SRC.map(s=>`<tr><td><span class="tg ${s}">${SL[s]}</span></td><td class="n">${N(c(s))}</td><td class="n">${N(q(s))}</td></tr>`).join('')}</table>`})()}
+ <div class="note">To Decide = بنود لسه ماعندهاش مصدر. لو كل حاجة طالعة To Decide بعد الرفع، يبقى الرفع سجّلها غلط — الزرار تحت بيرجّعها Owned مرة واحدة.</div>
+ <div style="margin-top:7px"><button class="btn sm" onclick="fixImportedSrc()">🔁 رجّع بنود To Decide المستوردة لـ Owned</button></div></div>
  <div><div class="sec">Defaults</div><div class="fg">
   <div class="fl"><label>${SETL.months}</label><input type="number" min="1" step="1" value="${SET.months}" onchange="setSet('months',this.value)"><div style="font-size:11px;color:var(--dim);margin-top:3px">filled automatically on any new PR</div></div>
   <div class="fl"><label>${SETL.waste}</label><input type="number" min="0" step="0.5" value="${SET.waste}" onchange="setSet('waste',this.value)"><div style="font-size:11px;color:var(--dim);margin-top:3px">The area calculator starts with this</div></div>
