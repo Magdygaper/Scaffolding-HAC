@@ -526,7 +526,7 @@ body.is-viewer #pgsel,body.is-proj #pgsel{display:none}
 
 <header class="top">
   <div class="mark"><b>HAC</b></div>
-  <div class="bt"><b>HAC <i>SFD AI</i></b><small>STEEL FORMWORK · WORKFLOW &amp; AGENT</small></div>
+  <div class="bt"><b>HAC <i>SFD AI</i></b><small>STEEL FORMWORK · WORKFLOW &amp; AGENT</small> <small style="color:var(--ac);font-weight:700">v16 · 4 Dec</small></div>
   <div class="seg" id="modes">
     <button class="on" data-m="dash">Dashboard</button><button data-m="board">Workflow</button><button data-m="bal">Balances</button><button data-m="reg">PR Register</button><button data-m="mv">Movements</button><button data-m="ven">Suppliers</button><button data-m="save">Saving</button><button data-m="qual">Data Quality</button><button data-m="audit">Log</button>
   </div>
@@ -595,7 +595,7 @@ body.is-viewer #pgsel,body.is-proj #pgsel{display:none}
         <div class="ctx" id="ctx"></div></div>
       <div class="chat" id="chat"></div>
       <div class="sugg" id="sugg"></div>
-      <div class="comp"><textarea id="ask" rows="1" placeholder="say something… «Good morning» «how much is idle?» «upload a sheet»"></textarea>
+      <div class="comp"><textarea id="ask" rows="1" placeholder="اكتب هنا… «صباح الخير» «الراكد كام؟» «ارفع شيت»"></textarea>
         <button class="send mic" id="micBtn" title="voice input" onclick="mic()">🎤</button><button class="send" onclick="ask($('ask').value)">➤</button></div>
     </aside>
   </div>
@@ -683,6 +683,9 @@ const LATE_DAYS=15;
 function latePRs(){const ix=idxDL(),td=today(),lim=new Date(Date.now()-LATE_DAYS*864e5).toISOString().slice(0,10);
  return Object.values(PRS).filter(p=>inScope(p.project)&&!p.closed&&p.date&&p.date<=lim).map(p=>{const al=allocPR(p,ix),rq=al.reduce((a,l)=>a+l.qty,0),dl=al.reduce((a,l)=>a+l.dl,0);
   return{p,days:Math.max(0,Math.floor((Date.parse(td)-Date.parse(p.date))/864e5)),rq,dl,left:Math.max(0,rq-dl)}}).filter(x=>x.left>0).sort((a,b)=>b.days-a.days)}
+/* open PRs ranked by the quantity still not supplied */
+function stuckPRs(){const ix=idxDL();return Object.values(PRS).filter(p=>!p.closed&&inScope(p.project)).map(p=>{const al=allocPR(p,ix),rq=al.reduce((a,l)=>a+l.qty,0),dl=al.reduce((a,l)=>a+l.dl,0);
+ const days=p.date?Math.max(0,Math.floor((Date.parse(today())-Date.parse(p.date))/864e5)):0;return{p,rq,dl,left:Math.max(0,rq-dl),days}}).filter(x=>x.left>0).sort((a,b)=>b.left-a.left)}
 
 /* ===== Stages: derived from the real PR status ===== */
 const STAGES=[
@@ -694,6 +697,7 @@ const STAGES=[
  {id:'closed',ar:'closed / idle',en:'idle balance',c:'#8b949e'}];
 function stageOf(p,ix){const al=allocPR(p,ix);if(p.closed)return 'closed';
  if(!al.length)return 'tbd';
+ if(al.some(l=>(l.src||'TBD')==='TBD'))return 'tbd';
  const rq=al.reduce((a,l)=>a+l.qty,0),dl=al.reduce((a,l)=>a+l.dl,0);
  if(dl>=rq&&rq>0)return 'full';
  if(dl>0)return 'part';
@@ -886,7 +890,7 @@ function renderDr(){FORM=false;if(!DR)return;const p=PRS[DR.id];if(!p){closeDr()
  $('drin').innerHTML=`<div class="drh"><div class="r1"><h3>PR ${E(p.no)}<small>${E(p.project)} · ${D(p.date)} · ${st.ar}</small></h3><button class="btn sm ic" aria-label="Close" onclick="closeDr()">✕</button></div>
  <div class="tags" style="margin-top:7px">${SRC.filter(s=>al.some(l=>l.src===s)).map(s=>`<span class="tg ${s}">${SL[s]}</span>`).join('')}${p.closed?'<span class="tg Closed">Closed</span>':''}</div></div>
  <div class="drb">
- <div class="astat"><div><b>${N(rq)}</b><span>requested</span></div><div><b style="color:var(--gr)">${N(dl)}</b><span>supplied</span></div><div><b style="color:var(--ac)">${N(on)}</b><span>on site</span></div><div><b style="color:var(--pu)">${N(val)}</b><span>EGP total</span></div></div>
+ <div class="astat"><div><b>${N(rq)}</b><span>مطلوب</span></div><div><b style="color:var(--gr)">${N(dl)}</b><span>supplied</span></div><div><b style="color:var(--ac)">${N(on)}</b><span>on site</span></div><div><b style="color:var(--pu)">${N(val)}</b><span>EGP total</span></div></div>
  ${!ISADMIN?'<div class="note rd">your role is read-only'+(MYPROJ?' + Create PR for your project':'')+' — Editing is admin-only per your rules.</div>':''}
  <div><div class="sec">Sources — close each part when done</div>
  <table style="min-width:0"><tr><th>Source</th><th class="n">requested</th><th class="n">supplied</th><th class="n">remaining</th><th>Del</th><th>Ret</th></tr>
@@ -988,7 +992,7 @@ function dashData(){const ix=idxDL(),prs=Object.values(PRS).filter(p=>inScope(p.
  const idl=idleRows().filter(r=>inScope(r.project));
  return{prs,rq,dl,rt,on,leftOpen,valBuy,valTbd,valRentMo,valRentTot,wt,idl,
   idleQ:idl.reduce((a,r)=>a+r.bal,0),idleV:idl.reduce((a,r)=>a+r.bal*r.price,0),
-  od:planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d))),late:latePRs(),byItem,byProj,byMonth,bySrc}}
+  od:planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d))),late:latePRs(),stuck:stuckPRs().slice(0,12),byItem,byProj,byMonth,bySrc}}
 function fmtM(v){v=+v||0;if(Math.abs(v)>=1e6)return(v/1e6).toFixed(2)+'M';if(Math.abs(v)>=1e3)return(v/1e3).toFixed(1)+'K';return N(v)}
 function donut(parts,size){size=size||150;const tot=parts.reduce((a,p)=>a+p.v,0)||1;let acc=0;const R=size/2-10,C=2*Math.PI*R;
  const segs=parts.map(p=>{const f=p.v/tot,s=`<circle r="${R}" cx="${size/2}" cy="${size/2}" fill="none" stroke="${p.c}" stroke-width="17" stroke-dasharray="${(f*C).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-acc*C).toFixed(2)}" transform="rotate(-90 ${size/2} ${size/2})"/>`;acc+=f;return s}).join('');
@@ -1013,6 +1017,13 @@ function drawDashRaw(){const d=dashData(),pc=v=>d.rq?Math.round(v/d.rq*100):0;
  const fi=DASHF?items.filter(x=>norm(x.code+' '+x.name).includes(norm(DASHF))):items;
  const projs=Object.values(d.byProj).sort((a,b)=>b.rq-a.rq);
  const sp=SRC.map(s=>({v:d.bySrc[s].q,c:{TBD:'#7d8590',Owned:'#3fb950',Rental:'#58a6ff',Asset:'#bc8cff'}[s],s})).filter(p=>p.v>0);
+ const stk=d.stuck.slice(0,8),lt=d.late.slice(0,8);
+ const stkHTML=`<div class="drow"><div class="panel"><h4>🚧 أكبر كمية واقفة — PR</h4>
+ ${stk.map(x=>`<div class="alertRow" onclick="openPR(${Q(x.p.id)})"><span class="dot" style="background:var(--rd)"></span><b>${E(x.p.no)}</b> <span class="mu">${E(x.p.project||'-')}</span><span class="sp"></span><b style="color:var(--rd)">${N(x.left)}</b> <span class="mu">${N(x.days)} يوم</span></div>`).join('')||'<div class="note gr">مفيش كميات واقفة ✓</div>'}
+ <div class="note">الكمية اللي اتطلبت ولسه ماتورّدتش — الأكبر الأول.</div></div>
+ <div class="panel"><h4>⏰ PR متأخر — عدّى 15 يوم</h4>
+ ${lt.map(x=>`<div class="alertRow" onclick="openPR(${Q(x.p.id)})"><span class="dot" style="background:var(--ac)"></span><b>${E(x.p.no)}</b> <span class="mu">${E(x.p.project||'-')}</span><span class="sp"></span><b>${N(x.days)} يوم</b></div>`).join('')||'<div class="note gr">مفيش PR متأخر ✓</div>'}
+ <div class="note">متأخر = 15 يوم من تاريخ الـPR وفيه كميات لسه مطلوبة.</div></div></div>`;
  $('dash').innerHTML=`<div class="dk">${cards.map((c,i)=>`<div class="dc" style="--c:${c[3]};animation-delay:${i*28}ms" onclick="${E(c[4])}"><label>${c[0]}</label><b>${typeof c[1]==='number'&&c[1]>9999?fmtM(c[1]):N1(c[1])}</b><small>${c[2]}</small></div>`).join('')}</div>
  <div class="drow"><div class="panel"><h4>📦 Delivered vs pending — top items</h4>
  ${fi.slice(0,9).map(x=>{const t=Math.max(1,x.rq);return`<div class="hbar" onclick="ask(${Q('item status '+x.code)})"><span class="lb">${E(x.name||x.code)}</span><div class="pb"><i style="width:${x.dl/t*100}%;background:#3fb950"></i><i style="width:${(x.rq-x.dl)/t*100}%;background:#f85149"></i></div><b>${N(x.dl)}/${N(x.rq)}</b></div>`}).join('')||'<div class="empty"><b>upload your sheets first</b></div>'}
@@ -1030,7 +1041,7 @@ function drawDashRaw(){const d=dashData(),pc=v=>d.rq?Math.round(v/d.rq*100):0;
  <div class="panel"><h4>🔎 all items (${fi.length})<span class="sp"></span><button class="btn sm" onclick="expExcel()">⬇ Excel</button></h4>
  <input id="dq" placeholder="find an item…" value="${E(DASHF)}" oninput="dashSearch(this.value)" style="margin-bottom:8px">
  <div style="max-height:230px;overflow:auto"><table style="min-width:0"><tr><th>Item</th><th class="n">requested</th><th class="n">delivered</th><th class="n">not delivered</th><th class="n">on site</th></tr>
- ${fi.slice(0,120).map(x=>`<tr class="cl" onclick="ask(${Q('item status '+x.code)})"><td><b>${E(x.code)}</b><div style="font-size:12px;color:var(--dim)">${E(x.name)}</div></td><td class="n">${N(x.rq)}</td><td class="n" style="color:var(--gr)">${N(x.dl)}</td><td class="n" style="color:var(--rd)">${N(x.rq-x.dl)}</td><td class="n">${N(x.on)}</td></tr>`).join('')}</table></div></div></div>`}
+ ${fi.slice(0,120).map(x=>`<tr class="cl" onclick="ask(${Q('item status '+x.code)})"><td><b>${E(x.code)}</b><div style="font-size:12px;color:var(--dim)">${E(x.name)}</div></td><td class="n">${N(x.rq)}</td><td class="n" style="color:var(--gr)">${N(x.dl)}</td><td class="n" style="color:var(--rd)">${N(x.rq-x.dl)}</td><td class="n">${N(x.on)}</td></tr>`).join('')}</table></div></div></div>${stkHTML}`}
 
 /* ===== Excel full — 7 sheets linked ===== */
 function expExcel(){try{const d=dashData(),ix=idxDL();
@@ -1104,7 +1115,12 @@ async function delProject(id){if(!confirm('Remove '+PJ[id].name+' from the list?
 async function purgeProject(id){const p=PJ[id];if(!p)return;const nx=Object.values(PRS).filter(r=>(r.project||'')===p.name),nd=Object.values(DOC).filter(d=>(d.project||'')===p.name),nl=Object.values(LN).filter(l=>nx.some(r=>r.id===l.pr)),ndl=Object.values(DL).filter(l=>nd.some(d=>d.id===l.doc));
  if(!confirm('Delete '+p.name+' with ALL its data?\n\n'+nx.length+' PR(s) · '+nl.length+' PR line(s) · '+nd.length+' document(s) · '+ndl.length+' document line(s)\nThe project is also removed from the list. Master Data is not touched.\n\nThis cannot be undone.'))return;
  const ops=[];nl.forEach(l=>ops.push(['d','fs_line',l.id]));nx.forEach(r=>ops.push(['d','fs_pr',r.id]));ndl.forEach(l=>ops.push(['d','fs_dline',l.id]));nd.forEach(d=>ops.push(['d','fs_doc',d.id]));ops.push(['d','fs_project',id]);
- await DB.batch(ops);toast(p.name+' deleted — '+nx.length+' PR · '+nd.length+' document. Upload the file again from scratch')}
+ try{await DB.batch(ops);toast('تم مسح '+p.name+' — '+nx.length+' PR · '+nl.length+' بند · '+nd.length+' وثيقة. ارفع الملف من الأول')}catch(e){toast('فشل المسح: '+e.message)}}
+async function wipeAllData(){const n={pr:Object.keys(PRS).length,ln:Object.keys(LN).length,doc:Object.keys(DOC).length,dl:Object.keys(DL).length};
+ if(!n.pr&&!n.doc)return toast('مفيش بيانات تمسحها');
+ if(!confirm('مسح كل بيانات المشاريع؟\n\n'+n.pr+' PR · '+n.ln+' بند · '+n.doc+' وثيقة · '+n.dl+' سطر وثيقة\n\nالمشاريع والـMaster Data مش هيتلمسوا. مفيش رجوع بعد كده.'))return;
+ const ops=[];Object.keys(LN).forEach(id=>ops.push(['d','fs_line',id]));Object.keys(PRS).forEach(id=>ops.push(['d','fs_pr',id]));Object.keys(DL).forEach(id=>ops.push(['d','fs_dline',id]));Object.keys(DOC).forEach(id=>ops.push(['d','fs_doc',id]));
+ try{await DB.batch(ops);toast('تم مسح '+n.pr+' PR و '+n.doc+' وثيقة — ارفع الملفات من الأول')}catch(e){toast('فشل المسح: '+e.message)}}
 let MDREP=false;function mdReplace(){MDREP=true;$('fmd').click()}
 async function mdWipe(){const n=Object.keys(MD).length;if(!n)return;if(!confirm('Delete ALL '+n+' Master Data items?\n\nPR lines already saved keep their own copy of the data; only the pick-list is emptied.\nThis cannot be undone.'))return;await DB.batch(Object.keys(MD).map(id=>['d','fs_master',id]));toast(n+' items deleted')}
 const FAM={CK:'Cuplock',CL:'Cuplock',TN:'Cuplock',CB:'Cross Brace',FR:'Frames',SR:'Shoring',RZ:'Shoring',VN:'Shoring',SO:'Soldier & Waling',SK:'Soldier & Waling',SN:'Soldier & Waling',SB:'Beams',HB:'Beams',HC:'Beams',TQ:'Tubes',TR:'Tie Rods',CU:'Couplers',BJ:'Jacks & Bases',BP:'Jacks & Bases',UJ:'Heads',UH:'Heads',FH:'Heads',HN:'Heads',EO:'Eco-Form',EI:'Eco-Form',EK:'Eco-Form',EG:'Eco-Form',ED:'Eco-Form',TZ:'Tech-Form',VF:'Variform',AB:'Alum Beams',PP:'Props',TU:'Props',PS:'Push-Pull',ST:'Stairs',SF:'Scaffold',SZ:'Scaffold',MS:'Mobile & Ladders',CF:'Filler & Bracket',AS:'Filler & Bracket',HA:'Tools',BO:'Consumables',RI:'Consumables',RX:'Consumables',RY:'Consumables'};
@@ -1189,7 +1205,8 @@ function impPj(){const a=Object.values(PJ).sort((x,y)=>x.name.localeCompare(y.na
  return`<div class="note">English names only, in Title Case (the tool normalises the format). Paste from Excel with columns <b>Project · OD · Plant · SAP Code</b> (separated by Tab, one project per line) — Existing rows are updated and Arabic names are skipped.</div>
  <textarea id="pjt" rows="4" style="width:100%" placeholder="Mivida Gardens&#9;Eng. Hamdy Swillam&#9;Plant name&#9;5678"></textarea>
  <div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn p" onclick="addProjects()">Save pasted rows</button><button class="btn sm" onclick="seedProjects()">load ${Object.keys(OD_SEED).length} portal project + OD</button><button class="btn sm" onclick="fixNames()">Fix name format</button><button class="btn sm" onclick="cleanImported()">delete projects without OD</button><button class="btn sm" onclick="fps.click()">Import Plant + SAP from Rental Database</button></div>
- <div class="note">${a.length} projects in the list</div>
+ <div class="note">${a.length} projects in the list · زر 🗑 بيمسح المشروع بكل بياناته (PR + PO + حركات) علشان ترفعه من الأول.</div>
+ <div style="margin:6px 0"><button class="btn dg" onclick="wipeAllData()">🗑 مسح كل بيانات المشاريع (PR + وثائق) — أبدأ من الأول</button></div>
  ${a.length?`<div class="prevTw" style="max-height:none"><table style="min-width:0"><tr><th>Project</th><th>OD</th><th>Plant</th><th>SAP</th><th></th></tr>${a.map(p=>`<tr><td><b>${E(p.name)}</b></td><td>${inp(p,'od')}</td><td>${inp(p,'plant')}</td><td>${inp(p,'sap')}</td><td style="white-space:nowrap"><button class="btn sm ic dg" title="remove from the list only" aria-label="delete" onclick="delProject(${Q(p.id)})">✕</button><button class="btn sm ic dg" title="delete the project with all its PR / PO data" aria-label="delete all data" onclick="purgeProject(${Q(p.id)})">🗑</button></td></tr>`).join('')}</table></div>`:''}`}
 function impVn(){const a=Object.values(VND),nS=a.reduce((z,v)=>z+(Array.isArray(v.stores)?v.stores.filter(Boolean).length:0),0);
  return`<div class="note">Paste from Excel with columns <b>V. No · Supplier name · stores (separate with ;) · phone · Email</b> (separated by Tab, one supplier per line) — existing rows are updated by  V. No. everything logged here appears in From / To in documents and the supplier field in Rental PO.</div>
@@ -1253,7 +1270,7 @@ function userName(){const em=(au.currentUser||{}).email||'';if(!em)return'there'
  const u=(USERS||{})[em.toLowerCase()];if(u&&u.name)return''+String(u.name).split(' ')[0];
  if(em.split('@')[0]==='magdygaperarqam')return'Eng. Magdy';
  return''+em.split('@')[0].replace(/[._\d]+/g,' ').trim().split(' ')[0]}
-function timeGreet(){const h=new Date().getHours();return h<5?'have a good evening':h<12?'Good morning':h<17?'have a good day':'Good evening'}
+function timeGreet(){const h=new Date().getHours();return h<5?'مساء الخير':h<12?'صباح الخير':h<17?'نهارك سعيد':'مساء الخير'}
 
 /* ---------- Normalisation + typo tolerance ---------- */
 const norm=s=>String(s||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[\u060C\u061B\u061F]/g,' ').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/ة/g,'ه').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\u0600-\u06FFa-z0-9\s]/g,' ').replace(/\s+/g,' ').trim();
@@ -1296,6 +1313,8 @@ const LEX={
  pr:['pr','PR','PR','pr no'],
  part:['partial','partial','partial','partial supply','part of it was supplied']};
 const WORDS={};Object.keys(LEX).forEach(k=>LEX[k].forEach(w=>{(WORDS[k]=WORDS[k]||[]).push(norm(w))}));
+const AR_W={overdue:['متاخر','متاخره','المتاخر','واقف','واقفه','اتاخر'],short:['ناقص','مش متورد','الباقي','لسه متوردش','نقص'],idle:['راكد','الراكد','مخزون','المخزون','مرتجع'],summary:['ملخص','الملخص','الوضع','اخبار','تقرير'],project:['مشروع','المشروع','موقع','الموقع'],item:['بند','البند','صنف','الصنف','كود'],part:['جزئي','جزئيا'],help:['مساعده','ساعدني','بتعمل ايه','تقدر تعمل ايه'],next:['اعمل ايه','الخطوه','ابدء منين','ابدأ منين'],cost:['احسب','ايجار','سعر','تكلفه'],count:['كام','عدد','كميه'],prov:['منين','الدليل','اثبات'],thanks:['شكرا','متشكر','تسلم'],exp:['تصدير','اكسل'],imp:['ارفع','رفع','شيت','ملف'],dash:['داشبورد','لوحه'],greet:['ازيك','السلام عليكم','صباح الخير','مساء الخير','اهلا'],stuck:['واقف','واقفه','الاكبر','معلقه','معلقة','اكبر كميه'],pr:['طلب','الطلب'],create:['انشئ','اعمل طلب'],close:['اقفل','قفل'],open:['افتح']};
+Object.keys(AR_W).forEach(k=>AR_W[k].forEach(w=>{(WORDS[k]=WORDS[k]||[]).push(norm(w))}));
 function tokset(n){const out=new Set();String(n).split(' ').forEach(t=>{if(!t)return;out.add(t);let x=t;
  if(x.length>4&&x[0]==='و'){x=x.slice(1);out.add(x)}
  if(x.length>5&&x.startsWith('with')){x=x.slice(3);out.add(x)}else if(x.length>4&&(x.startsWith('ال')||x.startsWith('لل'))){x=x.slice(2);out.add(x)}});return[...out]}
@@ -1372,7 +1391,7 @@ function traceItem(code){const ix=idxDL();let rq=0,dl=0,rt=0;const rows=[];
  rows.sort((a,b)=>(b.d.date||'').localeCompare(a.d.date||''));
  const m=MD_BY(code)||{};
  return{lead:'item attribution <b>'+E(m.name||code)+'</b>',
-  body:`<div class="astat"><div><b>${N(rq)}</b><span>requested</span></div><div><b style="color:var(--gr)">${N(dl)}</b><span>delivered</span></div><div><b style="color:var(--rd)">${N(rq-dl)}</b><span>not delivered</span></div><div><b>${rows.length}</b><span>movement lines</span></div></div>
+  body:`<div class="astat"><div><b>${N(rq)}</b><span>مطلوب</span></div><div><b style="color:var(--gr)">${N(dl)}</b><span>متورّد</span></div><div><b style="color:var(--rd)">${N(rq-dl)}</b><span>لسه ماتورّدش</span></div><div><b>${rows.length}</b><span>movement lines</span></div></div>
   ${rows.length?`<table class="at"><tr><th>Date</th><th>Document</th><th>PR</th><th>Type</th><th class="n">quantity</th></tr>${rows.slice(0,14).map(r=>`<tr><td>${D(r.d.date)}</td><td><b>${E(r.d.no)}</b></td><td>${E(r.d.ref||'-')}</td><td>${TY[r.d.type]}</td><td class="n">${N(r.l.qty)}</td></tr>`).join('')}</table>`:'<div class="note rd">No movements for this item in the current scope.</div>'}
   <div class="note">requested from <b>fs_line</b>, and delivered from <b>fs_dline</b> linked to <b>fs_doc</b>. prices from <b>fs_master</b>.</div>`,
   src:'live'}}
@@ -1501,12 +1520,12 @@ function nextStep(p){const ix=idxDL(),al=allocPR(p,ix),st=stageOf(p,ix);
 /* ---------- Skills ---------- */
 const H={};
 H.greet=q=>{const n=norm(q),d=dashData();
- const lead=/morning/.test(n)?'Good morning ☕ '+userName()+'!':/evening/.test(n)?'Good evening, boss 🌙 '+userName()+'!':/hi|عامل ايه/.test(n)?'all good, thanks '+userName()+' 😄':timeGreet()+' '+userName()+' 👋';
- return{lead,body:`<p>I am HAC SFD AI — I can see what you have in front of you${DR&&PRS[DR.id]?', open <b>PR '+E(PRS[DR.id].no)+'</b> for project '+E(PRS[DR.id].project):PSEL!=='All'?', filtered to  <b>'+E(PSEL)+'</b>':', on <b>all projects</b>'}.</p>
- <div class="astat"><div><b>${d.prs.length}</b><span>PR</span></div><div><b>${N(d.dl)}</b><span>delivered</span></div><div><b style="color:var(--rd)">${N(d.rq-d.dl)}</b><span>not delivered</span></div><div><b>${N(d.idleQ)}</b><span>idle</span></div></div>
- <div class="note">I follow the workflow now: ask about PR then say «close it» or «Where is this number from?» and I understand what you mean.</div>`,src:'live',acts:[{t:'☕ summary',q:'Situation summary'},{t:'capabilities',q:'What can you do?'}]}};
-H.who=()=>({lead:'I am HAC SFD AI 👷🏽 your formwork foreman',body:'<p>I see every number live from Firestore. I understand follow-up and context, show which document every number comes from, and run your commands <b>after your confirmation</b> and undo if you want. And I never invent numbers.</p>',src:'kb'});
-H.thanks=()=>({lead:'you are welcome '+userName()+' 🙏 that is my job!',body:'<p>Whenever you need me, tap my button.</p>',src:'kb'});
+ const lead=/morning/.test(n)?'صباح الخير ☕ '+userName()+'!':/evening/.test(n)?'مساء الخير يا باشا 🌙 '+userName()+'!':/hi|عامل ايه/.test(n)?'كله تمام الحمد لله '+userName()+' 😄':timeGreet()+' '+userName()+' 👋';
+ return{lead,body:`<p>أنا HAC SFD AI — شايف اللي قدامك${DR&&PRS[DR.id]?'، فاتح <b>PR '+E(PRS[DR.id].no)+'</b> لمشروع '+E(PRS[DR.id].project):PSEL!=='All'?'، مقفول على <b>'+E(PSEL)+'</b>':'، على <b>كل المشاريع</b>'}.</p>
+ <div class="astat"><div><b>${d.prs.length}</b><span>PR</span></div><div><b>${N(d.dl)}</b><span>متورّد</span></div><div><b style="color:var(--rd)">${N(d.rq-d.dl)}</b><span>لسه ماتورّدش</span></div><div><b>${N(d.idleQ)}</b><span>راكد</span></div></div>
+ <div class="note">أنا ماشي مع الوركفلو: اسأل عن أي PR وقول «اقفلها» أو «الرقم ده منين؟» وأنا أفهمك.</div>`,src:'live',acts:[{t:'☕ summary',q:'Situation summary'},{t:'capabilities',q:'What can you do?'}]}};
+H.who=()=>({lead:'أنا HAC SFD AI 👷🏽 معلمك في الشدات المعدنية',body:'<p>شايف كل رقم لايف من الـFirestore. بفهم الأسئلة اللي بعدها والسياق، وبوريك كل رقم جاي من أنهي وثيقة، وبنفّذ أوامرك <b>بعد تأكيدك</b> وبأرجعها لو عايز. ومابخترعش أرقام أبدًا.</p>',src:'kb'});
+H.thanks=()=>({lead:'العفو يا '+userName()+' 🙏 ده شغلي!',body:'<p>أي وقت تحتاجني، دوس على زرار الـAI.</p>',src:'kb'});
 H.vendor=q=>{if(!ISADMIN)return{lead:'Supplier data is admin-only',body:'<div class="note rd">your rules say so.</div>',src:'blocked'};
  const n=norm(q),all=Object.values(VND);
  if(any(n,'imp')>0)return{lead:'ok ⇪',body:'<p>upload a sheet SAP VENDOR CODE (V. No + the name, plus stores, phone and email when present).</p>',src:'action',acts:[{t:'⇪ supplier sheet',a:'impven',go:true}]};
@@ -1529,32 +1548,32 @@ H.part=q=>{const nn=norm(q),one=findPR(q),pj=findProj(q)||(isFU(nn)&&!/كل/.tes
  if(!d.part.length)return{lead:'no partial supply right now'+(pj?' in '+E(pj):''),body:'<div class="note gr">none PR part of it was supplied, the rest is open.</div>',src:'live'};
  const tdl=d.part.reduce((a,o)=>a+o.dl,0),tl=d.part.reduce((a,o)=>a+o.left,0);remember({pr:d.part[0].p.id,proj:pj||null,prov:{pr:d.part[0].p.id}});
  const blk=o=>`<div class="lead cl" style="margin-top:8px;cursor:pointer" data-a="open:${E(o.p.id)}">PR <b>${E(o.p.no)}</b> — ${E(o.p.project||'-')} · ${o.rq?Math.round(o.dl/o.rq*100):0}%</div>${lineTbl(o)}`;
- return{lead:'partial supply: <b>'+d.part.length+'</b> PR — delivered '+N(tdl)+' and remaining <b style="color:var(--rd)">'+N(tl)+'</b>',body:`<div class="astat"><div><b>${d.part.length}</b><span>PR</span></div><div><b style="color:var(--gr)">${N(tdl)}</b><span>delivered</span></div><div><b style="color:var(--rd)">${N(tl)}</b><span>remaining</span></div></div>${d.part.slice(0,6).map(blk).join('')}${d.part.length>6?`<div class="note">showing first 6 of ${d.part.length} — click any PR opens.</div>`:''}`,src:'live',prov:{pr:d.part[0].p.id},acts:[{t:'open '+d.part[0].p.no,a:'open:'+d.part[0].p.id},{t:'not yet delivered',q:'What is still not delivered?'},{t:'⬇ Excel',a:'excel'}]}};
+ return{lead:'partial supply: <b>'+d.part.length+'</b> PR — delivered '+N(tdl)+' and remaining <b style="color:var(--rd)">'+N(tl)+'</b>',body:`<div class="astat"><div><b>${d.part.length}</b><span>PR</span></div><div><b style="color:var(--gr)">${N(tdl)}</b><span>متورّد</span></div><div><b style="color:var(--rd)">${N(tl)}</b><span>الباقي</span></div></div>${d.part.slice(0,6).map(blk).join('')}${d.part.length>6?`<div class="note">showing first 6 of ${d.part.length} — click any PR opens.</div>`:''}`,src:'live',prov:{pr:d.part[0].p.id},acts:[{t:'open '+d.part[0].p.no,a:'open:'+d.part[0].p.id},{t:'not yet delivered',q:'What is still not delivered?'},{t:'⬇ Excel',a:'excel'}]}};
 H.imp=()=>ISADMIN?{lead:'ok ⇪',body:'<p>multiple files and sheets at once — Excel/CSV. I detect the columns and show a preview before writing. Order: Master ← Projects ← PR Lines ← Movements.</p>',src:'action',acts:[{t:'⇪ Open the wizard',a:'import',go:true}]}:{lead:'Upload is admin-only',body:'<div class="note rd">your rules say so.</div>',src:'blocked'};
 H.exp=()=>({lead:'export ready',body:'<p>Excel full = Summary · Items · Projects · Idle · Overdue · PR Register · Movements — + Vendors admin-only</p>',src:'action',acts:[{t:'⬇ Full Excel',a:'excel',go:true},{t:'⬇ CSV',a:'csv'}]});
 H.dash=q=>{const pj=findProj(q);if(pj){PSEL=pj;remember({proj:pj})}MODE='dash';render();
- const d=dashData();return{lead:'opened the dashboard for you 📊 '+(PSEL==='All'?'for all projects':E(PSEL)),body:`<div class="astat"><div><b>${N(d.rq)}</b><span>requested</span></div><div><b style="color:var(--gr)">${N(d.dl)}</b><span>delivered</span></div><div><b style="color:var(--rd)">${N(d.rq-d.dl)}</b><span>not delivered</span></div></div>`,src:'live',acts:[{t:'⬇ Excel',a:'excel'}]}};
+ const d=dashData();return{lead:'opened the dashboard for you 📊 '+(PSEL==='All'?'for all projects':E(PSEL)),body:`<div class="astat"><div><b>${N(d.rq)}</b><span>مطلوب</span></div><div><b style="color:var(--gr)">${N(d.dl)}</b><span>متورّد</span></div><div><b style="color:var(--rd)">${N(d.rq-d.dl)}</b><span>لسه ماتورّدش</span></div></div>`,src:'live',acts:[{t:'⬇ Excel',a:'excel'}]}};
 H.itemstat=q=>{const it=findItem(q);if(!it)return null;remember({item:it.code,prov:{item:it.code}});
  const ix=idxDL();let rq=0,dl=0,on=0,rt=0;
  scopePRs().forEach(p=>allocPR(p,ix).filter(l=>l.code===it.code).forEach(l=>{rq+=l.qty;dl+=l.dl;on+=l.on;rt+=l.rt}));
- return{lead:'item <b>'+E(it.name||it.code)+'</b>',body:`<div class="astat"><div><b>${N(rq)}</b><span>requested</span></div><div><b style="color:var(--gr)">${N(dl)}</b><span>delivered</span></div><div><b style="color:var(--rd)">${N(rq-dl)}</b><span>not delivered</span></div><div><b>${N(on)}</b><span>on site</span></div></div>`,src:'live',prov:{item:it.code}}};
-H.help=()=>({lead:'what I do from your data:',
- body:`<ul class="al"><li><b>query:</b> PRs, items, idle, supplied, remaining, project or item status</li>
- <li><b>follow-up:</b> «and this project?» «and the rent?» «close it» — remembers the last thing we discussed</li>
- <li><b>attribution:</b> «Where is this number from?» → the document table behind this number</li>
- <li><b>run with confirmation:</b> change source · close/open source · close/open PR · Create PR — with a review card before writing and an undo button after</li>
- <li><b>Calculation:</b> Rent/purchase and break-even from catalogue prices</li>
- <li><b>export:</b> Excel full · CSV · WhatsApp summary</li></ul>
- <div class="note">I never invent numbers — If something is not recorded I will say so, and if I do not understand I log the question so we improve.</div>`,src:'live'});
+ return{lead:'item <b>'+E(it.name||it.code)+'</b>',body:`<div class="astat"><div><b>${N(rq)}</b><span>مطلوب</span></div><div><b style="color:var(--gr)">${N(dl)}</b><span>متورّد</span></div><div><b style="color:var(--rd)">${N(rq-dl)}</b><span>لسه ماتورّدش</span></div><div><b>${N(on)}</b><span>on site</span></div></div>`,src:'live',prov:{item:it.code}}};
+H.help=()=>({lead:'ده اللي بعمله من بياناتك:',
+ body:`<ul class="al"><li><b>أسئلة:</b> طلبات، بنود، راكد، اللي اتورّد، الباقي، حالة مشروع أو بند</li>
+ <li><b>أسئلة بعدها:</b> «والمشروع ده؟» «والإيجار؟» «اقفلها» — بيفتكر آخر حاجة اتكلمنا فيها</li>
+ <li><b>منين الرقم:</b> «الرقم ده منين؟» → جدول الوثائق اللي ورا الرقم</li>
+ <li><b>تنفيذ بتأكيد:</b> تغيير المصدر · قفل/فتح · قفل/فتح PR · إنشاء PR — بكارت مراجعة قبل الكتابة وزرار رجوع بعدها</li>
+ <li><b>حساب:</b> إيجار/شراء ونقطة التعادل من أسعار الكتالوج</li>
+ <li><b>تصدير:</b> Excel كامل · CSV · ملخص واتساب</li></ul>
+ <div class="note">مابخترعش أرقام — لو حاجة مش مسجلة هقولك، ولو مافهمتش بسجل السؤال علشان نتحسن.</div>`,src:'live'});
 H.summary=()=>{const prs=scopePRs(),ln=scopeLines(),idl=idleRows(),ix=idxDL();
  const rq=ln.reduce((a,l)=>a+l.qty,0),val=ln.reduce((a,l)=>a+l.qty*(+l.price||0)*(+(l.mo||(PRS[l.pr]||{}).months)||0),0);
- const od=planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d)));
+ const od=latePRs();
  const bySt={};prs.forEach(p=>{const s=stageOf(p,ix);bySt[s]=(bySt[s]||0)+1});
- return{lead:'summary '+(PSEL==='All'?'all projects':PSEL),
- body:`<div class="astat"><div><b>${prs.length}</b><span>PR</span></div><div><b>${ln.length}</b><span>item</span></div><div><b>${N(rq)}</b><span>quantity</span></div><div><b>${idl.length}</b><span>idle</span></div></div>
+ return{lead:'ملخص '+(PSEL==='All'?'كل المشاريع':PSEL),
+ body:`<div class="astat"><div><b>${prs.length}</b><span>PR</span></div><div><b>${ln.length}</b><span>item</span></div><div><b>${N(rq)}</b><span>quantity</span></div><div><b>${idl.length}</b><span>راكد</span></div></div>
  <table class="at"><tr><th>Stage</th><th>count</th></tr>${STAGES.filter(s=>bySt[s.id]).map(s=>`<tr><td>${s.ar}</td><td class="n">${bySt[s.id]}</td></tr>`).join('')}</table>
- <ul class="al"><li>value over the duration: <b>${N(val)} EGP</b></li><li>late plans: <b>${od.length}</b></li><li>items To decide: <b>${ln.filter(l=>(l.src||'TBD')==='TBD').length}</b></li></ul>`,
- src:'live',acts:[{t:'Late',q:'What is late?'},{t:'Idle',q:'how much is idle?'},{t:'WhatsApp summary',q:'WhatsApp summary'}]}};
+ <ul class="al"><li>value over the duration: <b>${N(val)} EGP</b></li><li>PR متأخر (+15 يوم): <b>${od.length}</b></li><li>بنود لسه To decide: <b>${ln.filter(l=>(l.src||'TBD')==='TBD').length}</b></li></ul>`,
+ src:'live',acts:[{t:'المتأخر',q:'What is late?'},{t:'الراكد',q:'how much is idle?'},{t:'أكبر كمية واقفة',q:'biggest stuck quantity'}]}};
 H.idle=q=>{const it=findItem(q),idl=idleRows();
  if(it){remember({item:it.code,prov:{item:it.code}});const rs=idl.filter(r=>r.code===it.code);const tot=rs.reduce((a,r)=>a+r.bal,0);
   if(rs[0])remember({pr:rs[0].pid});
@@ -1565,9 +1584,14 @@ H.idle=q=>{const it=findItem(q),idl=idleRows();
  return{lead:'total idle: <b>'+N(idl.reduce((a,r)=>a+r.bal,0))+'</b> unit',
  body:`<table class="at"><tr><th>Item</th><th class="n">quantity</th><th class="n">value</th></tr>${a.slice(0,8).map(x=>`<tr><td>${E(x.n)}</td><td class="n">${N(x.q)}</td><td class="n">${N(x.v)}</td></tr>`).join('')}</table><div class="note">idle value ${N(a.reduce((s,x)=>s+x.v,0))} EGP — capital standing idle.</div>`,src:'live',acts:[{t:'Open balances',a:'mode:bal'}]}};
 H.overdue=()=>{const L=latePRs();
- if(!L.length)return{lead:'no PR is late — nothing past <b>'+LATE_DAYS+'</b> days from its PR date still open',body:'<div class="note gr">no late PR ✓</div>',src:'live'};
- return{lead:'late PRs: <b style="color:var(--rd)">'+L.length+'</b> · past '+LATE_DAYS+' days from the PR date with items not supplied',
- body:`<table class="at"><tr><th>PR</th><th>Project</th><th class="n">days</th><th class="n">still to supply</th><th class="n">requested</th></tr>${L.slice(0,10).map(x=>`<tr class="cl" onclick="openPR(${Q(x.p.id)})"><td><b>${E(x.p.no)}</b></td><td>${E(x.p.project||'-')}</td><td class="n">${N(x.days)}</td><td class="n" style="color:var(--rd)">${N(x.left)}</td><td class="n">${N(x.rq)}</td></tr>`).join('')}</table>`,src:'live'}};
+ if(!L.length)return{lead:'مفيش PR متأخر — مافيش طلب عدّى <b>'+LATE_DAYS+'</b> يوم ولسه فيه كميات مطلوبة ✓',body:'<div class="note gr">تمام</div>',src:'live'};
+ return{lead:'PRs متأخرة: <b style="color:var(--rd)">'+L.length+'</b> · عدّى عليها '+LATE_DAYS+' يوم من تاريخ الـPR ولسه ماتورّدتش',
+ body:`<table class="at"><tr><th>PR</th><th>المشروع</th><th class="n">الأيام</th><th class="n">لسه مطلوب</th><th class="n">المطلوب</th></tr>${L.slice(0,10).map(x=>`<tr class="cl" onclick="openPR(${Q(x.p.id)})"><td><b>${E(x.p.no)}</b></td><td>${E(x.p.project||'-')}</td><td class="n">${N(x.days)}</td><td class="n" style="color:var(--rd)">${N(x.left)}</td><td class="n">${N(x.rq)}</td></tr>`).join('')}</table>`,src:'live'}};
+H.stuck=()=>{const L=stuckPRs().slice(0,10);
+ if(!L.length)return{lead:'مفيش كميات واقفة — كل الطلبات اتورّدت ✓',body:'<div class="note gr">تمام</div>',src:'live'};
+ const tot=L.reduce((a,x)=>a+x.left,0);
+ return{lead:'أكبر كميات واقفة — <b>'+L.length+'</b> طلب · إجمالي <b style="color:var(--rd)">'+N(tot)+'</b>',
+ body:`<table class="at"><tr><th>PR</th><th>المشروع</th><th class="n">الأيام</th><th class="n">الواقف</th><th class="n">المطلوب</th></tr>${L.map(x=>`<tr class="cl" onclick="openPR(${Q(x.p.id)})"><td><b>${E(x.p.no)}</b></td><td>${E(x.p.project||'-')}</td><td class="n">${N(x.days)}</td><td class="n" style="color:var(--rd)">${N(x.left)}</td><td class="n">${N(x.rq)}</td></tr>`).join('')}</table>`,src:'live',acts:[{t:'المتأخر',q:'What is late?'}]}};
 H.count=q=>{const pr=findPR(q);if(pr)return prCard(pr);
  const it=findItem(q),pj=findProj(q);let ln=scopeLines();
  if(it)ln=ln.filter(l=>l.code===it.code);if(pj)ln=ln.filter(l=>l.project===pj);
@@ -1583,7 +1607,7 @@ H.project=q=>{const pj=findProj(q)||CTXM.proj;const ix=idxDL();const agg={};
  Object.values(PRS).forEach(p=>{const k=p.project||'-';const al=allocPR(p,ix);const x=agg[k]=agg[k]||{k,n:0,q:0,dl:0,on:0,v:0};
   x.n++;x.q+=al.reduce((a,l)=>a+l.qty,0);x.dl+=al.reduce((a,l)=>a+l.dl,0);x.on+=al.reduce((a,l)=>a+l.on,0);x.v+=al.reduce((a,l)=>a+l.qty*l.price*l.mo,0)});
  if(pj&&agg[pj]){const x=agg[pj];remember({proj:pj});
-  return{lead:'project <b>'+E(pj)+'</b>',body:`<div class="astat"><div><b>${x.n}</b><span>PR</span></div><div><b>${N(x.q)}</b><span>requested</span></div><div><b style="color:var(--gr)">${N(x.dl)}</b><span>supplied</span></div><div><b style="color:var(--ac)">${N(x.on)}</b><span>on site</span></div></div>
+  return{lead:'project <b>'+E(pj)+'</b>',body:`<div class="astat"><div><b>${x.n}</b><span>PR</span></div><div><b>${N(x.q)}</b><span>مطلوب</span></div><div><b style="color:var(--gr)">${N(x.dl)}</b><span>supplied</span></div><div><b style="color:var(--ac)">${N(x.on)}</b><span>on site</span></div></div>
   <ul class="al"><li>supply rate: <b>${x.q?Math.round(x.dl/x.q*100):0}%</b></li><li>value over the duration: <b>${N(x.v)} EGP</b></li></ul>`,src:'live',acts:[{t:'filter by it',a:'proj:'+encodeURIComponent(pj)},{t:'missing in it',q:'what has not been delivered in '+pj+'?'}]}}
  const a=Object.values(agg).sort((x,y)=>y.v-x.v);
  if(!a.length)return{lead:'no projects with PRs',src:'live'};
@@ -1696,6 +1720,7 @@ const ROUTES=[
  {id:'help',t:n=>has(n,'help')*4,h:H.help},
  {id:'idle',t:n=>has(n,'idle')*3.4,h:H.idle},
  {id:'overdue',t:n=>has(n,'overdue')*3.2,h:H.overdue},
+ {id:'stuck',t:n=>has(n,'stuck')*3.7,h:H.stuck},
  {id:'summary',t:n=>has(n,'summary')*3,h:H.summary},
  {id:'cost',t:n=>has(n,'cost')*(/\d/.test(n)?3.2:2.4),h:H.cost},
  {id:'project',t:n=>(has(n,'project')&&/(state|status|summary|bigger|how much|نسبه)/.test(n))?3.1:has(n,'project')*1.2,h:H.project},
@@ -1713,7 +1738,7 @@ function answer(raw){const inj=injectCtx(raw),q=inj.q,n=norm(q);
  const scored=ROUTES.map(r=>({r,s:r.t(n,q)})).filter(x=>x.s>0).sort((a,b)=>b.s-a.s);
  if(!scored.length){const p=cands[0];if(p)return prCard(p);
   logMiss(raw);
-  return{lead:'not sure I understood 🤔',body:'<p>I logged the question to improve. Try:</p><ul class="al"><li>«how much is idle?» · «What is late?»</li><li>«status PR 70030012» then «close it»</li><li>«Where is this number from?»</li><li>«calculate rent for 300 SC-100 6 months»</li></ul>',src:'fb',acts:[{t:'summary',q:'Situation summary'},{t:'capabilities',q:'What can you do?'}]}}
+  return{lead:'مش فاهم قصدك بالظبط 🤔',body:'<p>سجلت السؤال علشان نتحسن. جرّب:</p><ul class="al"><li>«الراكد كام؟» · «المتأخر فين؟»</li><li>«حالة PR 70030012» وبعدها «اقفلها»</li><li>«الرقم ده منين؟»</li><li>«احسب إيجار 300 SC-100 لمدة 6 شهور»</li></ul>',src:'fb',acts:[{t:'ملخص',q:'Situation summary'},{t:'بتعمل ايه؟',q:'What can you do?'}]}}
  const top=scored[0];
  if(scored[1]&&Math.abs(scored[1].s-top.s)<.05&&top.r.id!=='action'&&scored[1].r.id!=='action'&&cands.length===1&&top.s<4)
   {const p=cands[0];return prCard(p)}
@@ -1793,8 +1818,8 @@ function mic(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition
  REC.onend=()=>{REC=null;if(b)b.classList.remove('rec');if(txt.trim())ask(txt)};
  try{REC.start()}catch(e){REC=null;if(b)b.classList.remove('rec')}}
 function greet(){const t=metrics();
- push('bot',renderAns({lead:timeGreet()+' '+userName()+' 👋 I am <b>HAC SFD AI</b> 👷🏽 — connected to hac-scaffolding and I listen to your data.',
- body:`<div class="astat"><div><b>${t[1][1]}</b><span>PR</span></div><div><b>${Object.keys(MD).length}</b><span>catalogue items</span></div><div><b>${t[6][1]}</b><span>idle</span></div><div><b>${t[9][1]}</b><span>Overdue</span></div></div>
+ push('bot',renderAns({lead:timeGreet()+' يا '+userName()+' 👋 أنا <b>HAC SFD AI</b> 👷🏽 — متوصل على hac-scaffolding وبسمع بياناتك.',
+ body:`<div class="astat"><div><b>${t[1][1]}</b><span>PR</span></div><div><b>${Object.keys(MD).length}</b><span>catalogue items</span></div><div><b>${t[6][1]}</b><span>راكد</span></div><div><b>${t[9][1]}</b><span>Overdue</span></div></div>
  <div class="note ${Object.keys(MD).length?'gr':'rd'}">${Object.keys(MD).length?'Catalogue loaded ✓ calculations use your saved prices.':'fs_master empty yet — upload Master Data so the calculations work.'}</div>
  <p style="margin-top:6px">New: remembers context, shows the source of every number, and acts after your confirmation — and you can undo.</p>`,src:'live',
  acts:[{t:'Work summary',q:'Situation summary'},{t:'capabilities',q:'What can you do?'}]}))}
@@ -3450,10 +3475,13 @@ function results(){
  return{rows:rows,miss:miss};
 }
 function idleOf(c){try{var i=idleMapV()[c];return i?i.t:0}catch(e){return 0}}
+function surplus(e){var s={};Object.keys(e.proj).forEach(function(p){var v=(e.proj[p]||0)-(e.need[p]||0);if(v>0)s[p]=v});return s}
 function where(e){
- return Object.keys(e.proj).sort(function(a,b){return e.proj[b]-e.proj[a]}).slice(0,4).map(function(p){
-  return '<span class="adv-pill">'+E(p)+' <b>'+N(e.proj[p])+'</b></span>';
- }).join(' ')+(Object.keys(e.proj).length>4?' <span class="adv-pill mu">+'+(Object.keys(e.proj).length-4)+'</span>':'');
+ var s=surplus(e),ks=Object.keys(s);
+ if(!ks.length)return '<span class="adv-pill mu">مفيش زيادة</span>';
+ return ks.sort(function(a,b){return s[b]-s[a]}).slice(0,3).map(function(p){
+  return '<span class="adv-pill">'+E(p)+' <b>'+N(s[p])+'</b></span>';
+ }).join(' ')+(ks.length>3?' <span class="adv-pill mu">+'+(ks.length-3)+'</span>':'');
 }
 function whereNeed(e){
  return Object.keys(e.need).sort(function(a,b){return e.need[b]-e.need[a]}).slice(0,4).map(function(p){
@@ -3462,12 +3490,12 @@ function whereNeed(e){
 }
 function body(){
  var r=results(),rows=r.rows,own=0,ast=0,req=0,gap=0,short=0,val=0,prj={},idl=0;
- rows.forEach(function(e){own+=e.own;ast+=e.asset;req+=e.req;var g=e.req-(e.own+e.asset);gap+=g;if(g>0)short++;val+=(e.own+e.asset)*e.price;idl+=idleOf(e.code);Object.keys(e.proj).forEach(function(p){prj[p]=1})});
+ rows.forEach(function(e){own+=e.own;ast+=e.asset;req+=e.req;var g=e.req-(e.own+e.asset);gap+=g;if(g>0)short++;val+=(e.own+e.asset)*e.price;idl+=idleOf(e.code);Object.keys(surplus(e)).forEach(function(p){prj[p]=1})});
  var k=function(l,v,c,s){return '<div class="k" style="--c:'+c+'"><label>'+l+'</label><div>'+v+'</div>'+(s?'<span class="sub">'+s+'</span>':'')+'</div>'};
- var tb=rows.length?'<div class="tw"><table><tr><th>Code</th><th>SAP</th><th>Description</th><th>Group</th><th class="n">Required</th><th class="n">Owned</th><th class="n">Assets</th><th class="n">Gap</th><th class="n">Projects</th><th>Owned by project</th><th>Required by project</th><th class="n">Idle in store</th><th class="n">Value EGP</th><th class="n">Rent / mo</th><th>Last PR</th></tr>'+
+ var tb=rows.length?'<div class="tw bktw"><table class="bkt"><tr style="background:var(--s2)"><th colspan="4" style="text-align:center">البند</th><th colspan="5" class="n" style="text-align:center">الطلب والتوريد</th><th colspan="2" style="text-align:center">المشاريع اللي عندها زيادة</th><th colspan="4" class="n" style="text-align:center">المخزون والتكلفة</th></tr><tr><th>Code</th><th>SAP</th><th>Description</th><th>Group</th><th class="n">مطلوب</th><th class="n">Owned</th><th class="n">Assets</th><th class="n">Gap</th><th class="n">عدد المشاريع</th><th>زيادة في مشروع</th><th>مطلوب في مشروع</th><th class="n">Idle</th><th class="n">Value EGP</th><th class="n">Rent / mo</th><th>Last PR</th></tr>'+
   rows.slice(0,600).map(function(e){
    var enc=encodeURIComponent(e.code);
-   return '<tr class="cl" onclick="bulkOpen(decodeURIComponent(\''+enc+'\'))"><td><b>'+E(e.code)+'</b></td><td class="mu">'+E(e.sap||'-')+'</td><td>'+E(e.name||'-')+'</td><td class="mu">'+E(e.group||'-')+'</td><td class="n"><b>'+N(e.req)+'</b></td><td class="n"><b style="color:var(--gr)">'+N(e.own)+'</b></td><td class="n">'+N(e.asset)+'</td><td class="n" style="color:'+(e.req-(e.own+e.asset)>0?'var(--rd)':'var(--gr)')+'">'+N(e.req-(e.own+e.asset))+'</td><td class="n">'+Object.keys(e.proj).length+'</td><td>'+where(e)+'</td><td>'+whereNeed(e)+'</td><td class="n">'+(idleOf(e.code)?'<b style="color:var(--ac)">'+N(idleOf(e.code))+'</b>':'-')+'</td><td class="n">'+(e.price?N((e.own+e.asset)*e.price):'-')+'</td><td class="n">'+(e.rent?N((e.own+e.asset)*e.rent):'-')+'</td><td class="mu">'+E(e.last?D(e.last):'-')+'</td></tr>';
+   return '<tr class="cl" onclick="bulkOpen(decodeURIComponent(\''+enc+'\'))"><td><b>'+E(e.code)+'</b></td><td class="mu">'+E(e.sap||'-')+'</td><td>'+E(e.name||'-')+'</td><td class="mu">'+E(e.group||'-')+'</td><td class="n"><b>'+N(e.req)+'</b></td><td class="n"><b style="color:var(--gr)">'+N(e.own)+'</b></td><td class="n">'+N(e.asset)+'</td><td class="n" style="color:'+(e.req-(e.own+e.asset)>0?'var(--rd)':'var(--gr)')+'">'+N(e.req-(e.own+e.asset))+'</td><td class="n">'+Object.keys(surplus(e)).length+'</td><td>'+where(e)+'</td><td>'+whereNeed(e)+'</td><td class="n">'+(idleOf(e.code)?'<b style="color:var(--ac)">'+N(idleOf(e.code))+'</b>':'-')+'</td><td class="n">'+(e.price?N((e.own+e.asset)*e.price):'-')+'</td><td class="n">'+(e.rent?N((e.own+e.asset)*e.rent):'-')+'</td><td class="mu">'+E(e.last?D(e.last):'-')+'</td></tr>';
   }).join('')+'<tr class="t"><td colspan="4">Total ('+rows.length+' items)</td><td class="n">'+N(req)+'</td><td class="n">'+N(own)+'</td><td class="n">'+N(ast)+'</td><td class="n">'+N(gap)+'</td><td class="n">'+Object.keys(prj).length+'</td><td></td><td></td><td class="n">'+N(idl)+'</td><td class="n">'+N(val)+'</td><td></td><td></td></tr></table></div>':'<div class="card sub">No item matches these codes. Each item shows the Required qty from the PRs next to the Owned supply, project by project, and the Gap where the projects are asking for more than what is owned.</div>';
  var ms=r.miss.length?'<div class="note" style="color:var(--rd)">Not found in owned stock: '+r.miss.slice(0,40).map(E).join(', ')+(r.miss.length>40?' +'+(r.miss.length-40):'')+'</div>':'';
  return '<div class="kp">'+k('Codes searched',String(codes(BQ).length||'all'),'var(--ac)','')+k('Items found',N(rows.length),'var(--gr)','')+k('Required qty',N(req),'var(--ac)','from the PRs')+k('Owned qty',N(own),'var(--gr)','')+k('Assets qty',N(ast),'var(--pu)','')+k('Short (Required > Owned)',N(short),'var(--rd)','item')+k('Projects',N(Object.keys(prj).length),'var(--bl)','')+k('Idle in store',N(idl),'var(--ac)','reuse first')+k('Owned value',N(val),'var(--mu)','EGP')+'</div>'+ms+tb;
