@@ -526,7 +526,7 @@ body.is-viewer #pgsel,body.is-proj #pgsel{display:none}
 
 <header class="top">
   <div class="mark"><b>HAC</b></div>
-  <div class="bt"><b>HAC <i>SFD AI</i></b><small>STEEL FORMWORK · WORKFLOW &amp; AGENT</small> <small style="color:var(--ac);font-weight:700">v16 · 4 Dec</small></div>
+  <div class="bt"><b>HAC <i>SFD AI</i></b><small>STEEL FORMWORK · WORKFLOW &amp; AGENT</small> <small style="color:var(--ac);font-weight:700">v17 · 4 Dec</small></div>
   <div class="seg" id="modes">
     <button class="on" data-m="dash">Dashboard</button><button data-m="board">Workflow</button><button data-m="bal">Balances</button><button data-m="reg">PR Register</button><button data-m="mv">Movements</button><button data-m="ven">Suppliers</button><button data-m="save">Saving</button><button data-m="qual">Data Quality</button><button data-m="audit">Log</button>
   </div>
@@ -697,13 +697,17 @@ const STAGES=[
  {id:'closed',ar:'closed / idle',en:'idle balance',c:'#8b949e'}];
 function stageOf(p,ix){const al=allocPR(p,ix);if(p.closed)return 'closed';
  if(!al.length)return 'tbd';
- if(al.some(l=>(l.src||'TBD')==='TBD'))return 'tbd';
  const rq=al.reduce((a,l)=>a+l.qty,0),dl=al.reduce((a,l)=>a+l.dl,0);
  if(dl>=rq&&rq>0)return 'full';
  if(dl>0)return 'part';
- if(al.some(l=>l.src==='TBD'))return 'tbd';
+ /* To Decide = PR where nothing moved from the whole quantity and no source is chosen on any line */
+ if(al.every(l=>!l.src||l.src==='TBD'))return 'tbd';
  if(al.some(l=>l.src==='Rental')&&ix.po[p.no])return 'po';
  return 'decided'}
+/* the label lists show for a PR: the real source (Owned / Rental / Assets) once it is decided */
+function stageAr(p,ix){const st=stageOf(p,ix),s=STAGES.find(x=>x.id===st);if(st!=='decided')return s.ar;
+ const u=[...new Set(allocPR(p,ix).map(l=>l.src).filter(Boolean))];
+ return u.length&&u.length<=2?u.map(x=>SL[x]||x).join(' + '):s.ar}
 const ALLOW={tbd:['decided'],decided:['po','part'],po:['part'],part:['full'],full:['closed'],closed:[]};
 
 /* ===== connection and listeners ===== */
@@ -781,7 +785,7 @@ function metrics(){const ix=idxDL(),prs=Object.values(PRS).filter(p=>inScope(p.p
 /* ===== the cards above = drop-down ===== */
 let KPO=null,KPR=[];const KPS={'To Decide':'TBD','Owned':'Owned','Rental':'Rental','Assets':'Asset'};
 function kpData(i){const t=metrics()[i][0],ix=idxDL(),cmp=(a,b)=>String(a).localeCompare(String(b));
- if(t==='PRs')return{t,h:['PR','Project','Stage','Qty'],r:scopePRs().sort((a,b)=>cmp(b.no,a.no)).map(p=>{const al=allocPR(p,ix),st=STAGES.find(x=>x.id===stageOf(p,ix));return{c:[p.no,p.project||'-',st.ar,N(al.reduce((a,l)=>a+l.qty,0))],a:'open:'+p.id}})};
+ if(t==='PRs')return{t,h:['PR','Project','Stage','Qty'],r:scopePRs().sort((a,b)=>cmp(b.no,a.no)).map(p=>{const al=allocPR(p,ix);return{c:[p.no,p.project||'-',stageAr(p,ix),N(al.reduce((a,l)=>a+l.qty,0))],a:'open:'+p.id}})};
  if(KPS[t]){const s=KPS[t];return{t,h:['PR','Item','Qty','Project'],r:scopeLines().filter(l=>(l.src||'TBD')===s).sort((a,b)=>cmp(b.prNo,a.prNo)||(a.sr-b.sr)).map(l=>({c:[l.prNo,l.code,N(l.qty),l.project||'-'],a:'open:'+l.pr}))}}
  if(t==='Master Data')return{t,h:['Code','Item','Group'],r:Object.values(MD).sort((a,b)=>cmp(a.code,b.code)).map(m=>({c:[m.code,m.name,m.group||''],q:'item status '+m.code}))};
  if(t==='Idle Balance')return{t,h:['PR','Item','Balance','Project'],r:idleRows().map(r=>({c:[r.pr,r.code,N(r.bal),r.project],a:'open:'+r.pid}))};
@@ -887,7 +891,7 @@ function renderDr(){FORM=false;if(!DR)return;const p=PRS[DR.id];if(!p){closeDr()
  const val=al.reduce((a,l)=>a+l.qty*l.price*l.mo,0),st=STAGES.find(s=>s.id===stageOf(p,ix));
  const ds=Object.values(DOC).filter(d=>d.ref===p.no).sort((a,b)=>(b.date||'').localeCompare(a.date||''));
  const TR=SRC.map(s=>{const x=al.filter(l=>l.src===s);if(!x.length)return null;const f=k=>x.reduce((a,l)=>a+l[k],0);return{s,n:x.length,q:f('qty'),dl:f('dl'),left:f('left'),rt:f('rt'),on:f('on')}}).filter(Boolean);
- $('drin').innerHTML=`<div class="drh"><div class="r1"><h3>PR ${E(p.no)}<small>${E(p.project)} · ${D(p.date)} · ${st.ar}</small></h3><button class="btn sm ic" aria-label="Close" onclick="closeDr()">✕</button></div>
+ $('drin').innerHTML=`<div class="drh"><div class="r1"><h3>PR ${E(p.no)}<small>${E(p.project)} · ${D(p.date)} · ${stageAr(p,ix)}</small></h3><button class="btn sm ic" aria-label="Close" onclick="closeDr()">✕</button></div>
  <div class="tags" style="margin-top:7px">${SRC.filter(s=>al.some(l=>l.src===s)).map(s=>`<span class="tg ${s}">${SL[s]}</span>`).join('')}${p.closed?'<span class="tg Closed">Closed</span>':''}</div></div>
  <div class="drb">
  <div class="astat"><div><b>${N(rq)}</b><span>مطلوب</span></div><div><b style="color:var(--gr)">${N(dl)}</b><span>supplied</span></div><div><b style="color:var(--ac)">${N(on)}</b><span>on site</span></div><div><b style="color:var(--pu)">${N(val)}</b><span>EGP total</span></div></div>
@@ -1056,7 +1060,7 @@ function expExcel(){try{const d=dashData(),ix=idxDL();
  const OD=[['PlanDate','PR','Code','Planned','Covered','Missing']];d.od.forEach(l=>OD.push([l.d.date,l.d.ref,l.code,l.qty,l.cov,l.qty-l.cov]));
  const R=[['PR','Date','Project','Stage','Requested','Delivered','Left','Returned','OnSite','Status']];
  Object.values(PRS).filter(p=>inScope(p.project)).forEach(p=>{const al=allocPR(p,ix),f=k=>al.reduce((a,l)=>a+l[k],0);
-  R.push([p.no,p.date,p.project,STAGES.find(s=>s.id===stageOf(p,ix)).ar,f('qty'),f('dl'),f('left'),f('rt'),f('on'),p.closed?'Closed':'Active'])});
+  R.push([p.no,p.date,p.project,stageAr(p,ix),f('qty'),f('dl'),f('left'),f('rt'),f('on'),p.closed?'Closed':'Active'])});
  const M=[['Date','Doc','Type','From','To','RefPR','Code','Item','Qty','Vendor']];
  Object.values(DL).map(l=>({...l,d:DOC[l.doc]||{}})).filter(l=>l.d.type).sort((a,b)=>(b.d.date||'').localeCompare(a.d.date||'')).forEach(l=>M.push([l.d.date,l.d.no,TY[l.d.type],l.d.from||'',l.d.to||'',l.d.ref||'',l.code,l.name,l.qty,l.d.vendor||'']));
  const VN=[['SAP V.No','Vendor','Stores','Phone','Email']];Object.values(VND).sort((a,b)=>String(a.name).localeCompare(String(b.name))).forEach(v=>VN.push([v.code||'',v.name,(v.stores||[]).join(' ; '),v.phone||'',v.email||'']));
@@ -1121,6 +1125,11 @@ async function wipeAllData(){const n={pr:Object.keys(PRS).length,ln:Object.keys(
  if(!confirm('مسح كل بيانات المشاريع؟\n\n'+n.pr+' PR · '+n.ln+' بند · '+n.doc+' وثيقة · '+n.dl+' سطر وثيقة\n\nالمشاريع والـMaster Data مش هيتلمسوا. مفيش رجوع بعد كده.'))return;
  const ops=[];Object.keys(LN).forEach(id=>ops.push(['d','fs_line',id]));Object.keys(PRS).forEach(id=>ops.push(['d','fs_pr',id]));Object.keys(DL).forEach(id=>ops.push(['d','fs_dline',id]));Object.keys(DOC).forEach(id=>ops.push(['d','fs_doc',id]));
  try{await DB.batch(ops);toast('تم مسح '+n.pr+' PR و '+n.doc+' وثيقة — ارفع الملفات من الأول')}catch(e){toast('فشل المسح: '+e.message)}}
+/* repair: lines imported by the previous build were saved as To Decide — put them back to Owned */
+async function fixImportedSrc(){const ls=Object.values(LN).filter(l=>(!l.src||l.src==='TBD'));
+ if(!ls.length)return toast('مفيش بنود To Decide — كله مظبوط ✓');
+ if(!confirm('هتتحول '+ls.length+' بند من To Decide لـ Owned؟\n\nده بيرجّع البنود المستوردة لمصدرها الأصلي. لو في بنود أنت سايبها To Decide بقصد، ظبّطها بعد كده من الـPR.'))return;
+ try{const ops=ls.map(l=>['s','fs_line',l.id,{...l,src:'Owned'}]);await DB.batch(ops);toast('تم — '+ls.length+' بند بقوا Owned. اعمل ريفريش')}catch(e){toast('فشل التعديل: '+e.message)}}
 let MDREP=false;function mdReplace(){MDREP=true;$('fmd').click()}
 async function mdWipe(){const n=Object.keys(MD).length;if(!n)return;if(!confirm('Delete ALL '+n+' Master Data items?\n\nPR lines already saved keep their own copy of the data; only the pick-list is emptied.\nThis cannot be undone.'))return;await DB.batch(Object.keys(MD).map(id=>['d','fs_master',id]));toast(n+' items deleted')}
 const FAM={CK:'Cuplock',CL:'Cuplock',TN:'Cuplock',CB:'Cross Brace',FR:'Frames',SR:'Shoring',RZ:'Shoring',VN:'Shoring',SO:'Soldier & Waling',SK:'Soldier & Waling',SN:'Soldier & Waling',SB:'Beams',HB:'Beams',HC:'Beams',TQ:'Tubes',TR:'Tie Rods',CU:'Couplers',BJ:'Jacks & Bases',BP:'Jacks & Bases',UJ:'Heads',UH:'Heads',FH:'Heads',HN:'Heads',EO:'Eco-Form',EI:'Eco-Form',EK:'Eco-Form',EG:'Eco-Form',ED:'Eco-Form',TZ:'Tech-Form',VF:'Variform',AB:'Alum Beams',PP:'Props',TU:'Props',PS:'Push-Pull',ST:'Stairs',SF:'Scaffold',SZ:'Scaffold',MS:'Mobile & Ladders',CF:'Filler & Bracket',AS:'Filler & Bracket',HA:'Tools',BO:'Consumables',RI:'Consumables',RX:'Consumables',RY:'Consumables'};
@@ -1169,7 +1178,7 @@ function opsFor(r,pj,un){const ops=[],P=pj.name,hd={project:P,od:pj.od||'',plant
  const docOps=(id,head,items,qk)=>{Object.values(DL).filter(l=>l.doc===id).forEach(l=>ops.push(['d','fs_dline',l.id]));const ls=items.filter(x=>x[qk]>0);if(!ls.length){if(DOC[id])ops.push(['d','fs_doc',id]);return}
   ls.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_dline',id+'_'+(i+1),{doc:id,sr:i+1,code:m.code,sap:m.sap,name:m.name,qty:x[qk],weight:m.weight,price:m.price,project:P}])});ops.push(['s','fs_doc',id,{...head,project:P,n:ls.length,by:'import',at:now}])};
  r.docs.forEach(d=>{if(d.own){const id=d.no;Object.values(LN).filter(l=>l.pr===id).forEach(l=>ops.push(['d','fs_line',l.id]));const rq=d.items.filter(x=>x.req>0);
-   rq.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_line',id+'_'+(i+1),{pr:id,prNo:d.no,date:ymd(d.date),...hd,group:d.cat,sr:i+1,code:m.code,sap:m.sap,name:m.name,src:'TBD',qty:x.req,weight:m.weight,price:m.price,rent:m.rent,by:'import',at:now}])});
+   rq.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_line',id+'_'+(i+1),{pr:id,prNo:d.no,date:ymd(d.date),...hd,group:d.cat,sr:i+1,code:m.code,sap:m.sap,name:m.name,src:'Owned',qty:x.req,weight:m.weight,price:m.price,rent:m.rent,by:'import',at:now}])});
    ops.push(['s','fs_pr',id,{no:d.no,date:ymd(d.date),...hd,group:d.cat,n:rq.length,at:now,by:'import'}]);
    docOps('dlv_IMP-'+d.no,{type:'dlv',party:'HAC',no:'IMP-'+d.no,date:ymd(d.ld||d.date),from:'HAC Store',to:P,ref:d.no,vendor:''},d.items,'del');
    docOps('ret_IMP-'+d.no,{type:'ret',party:'HAC',no:'IMP-'+d.no,date:ymd(d.lr||d.date),from:P,to:'HAC Store',ref:d.no,vendor:''},d.items,'ret')}
@@ -1206,7 +1215,7 @@ function impPj(){const a=Object.values(PJ).sort((x,y)=>x.name.localeCompare(y.na
  <textarea id="pjt" rows="4" style="width:100%" placeholder="Mivida Gardens&#9;Eng. Hamdy Swillam&#9;Plant name&#9;5678"></textarea>
  <div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn p" onclick="addProjects()">Save pasted rows</button><button class="btn sm" onclick="seedProjects()">load ${Object.keys(OD_SEED).length} portal project + OD</button><button class="btn sm" onclick="fixNames()">Fix name format</button><button class="btn sm" onclick="cleanImported()">delete projects without OD</button><button class="btn sm" onclick="fps.click()">Import Plant + SAP from Rental Database</button></div>
  <div class="note">${a.length} projects in the list · زر 🗑 بيمسح المشروع بكل بياناته (PR + PO + حركات) علشان ترفعه من الأول.</div>
- <div style="margin:6px 0"><button class="btn dg" onclick="wipeAllData()">🗑 مسح كل بيانات المشاريع (PR + وثائق) — أبدأ من الأول</button></div>
+   <div style="display:flex;gap:7px;flex-wrap:wrap;margin:6px 0"><button class="btn dg" onclick="wipeAllData()">🗑 مسح كل بيانات المشاريع (PR + وثائق) — أبدأ من الأول</button><button class="btn sm" onclick="fixImportedSrc()">🔁 رجّع بنود To Decide لـ Owned</button></div>
  ${a.length?`<div class="prevTw" style="max-height:none"><table style="min-width:0"><tr><th>Project</th><th>OD</th><th>Plant</th><th>SAP</th><th></th></tr>${a.map(p=>`<tr><td><b>${E(p.name)}</b></td><td>${inp(p,'od')}</td><td>${inp(p,'plant')}</td><td>${inp(p,'sap')}</td><td style="white-space:nowrap"><button class="btn sm ic dg" title="remove from the list only" aria-label="delete" onclick="delProject(${Q(p.id)})">✕</button><button class="btn sm ic dg" title="delete the project with all its PR / PO data" aria-label="delete all data" onclick="purgeProject(${Q(p.id)})">🗑</button></td></tr>`).join('')}</table></div>`:''}`}
 function impVn(){const a=Object.values(VND),nS=a.reduce((z,v)=>z+(Array.isArray(v.stores)?v.stores.filter(Boolean).length:0),0);
  return`<div class="note">Paste from Excel with columns <b>V. No · Supplier name · stores (separate with ;) · phone · Email</b> (separated by Tab, one supplier per line) — existing rows are updated by  V. No. everything logged here appears in From / To in documents and the supplier field in Rental PO.</div>
@@ -1662,7 +1671,7 @@ function prCard(p){const ix=idxDL(),al=allocPR(p,ix),st=STAGES.find(s=>s.id===st
  const acts=[{t:'open',a:'open:'+p.id},{t:'Next step',q:'What is the next step for  PR '+p.no+'?'}];
  if(ISADMIN)acts.push(p.closed?{t:'Open PR',q:'open PR '+p.no}:{t:'Close PR',q:'close PR '+p.no});
  return{lead:'PR <b>'+E(p.no)+'</b> — '+E(p.project),
- body:`<table class="at"><tr><td>Stage</td><td>${st.ar}</td></tr><tr><td>Date</td><td>${D(p.date)}</td></tr>
+ body:`<table class="at"><tr><td>Stage</td><td>${stageAr(p,ix)}</td></tr><tr><td>Date</td><td>${D(p.date)}</td></tr>
  <tr><td>requested / supplied</td><td class="n">${N(al.reduce((a,l)=>a+l.qty,0))} / ${N(al.reduce((a,l)=>a+l.dl,0))}</td></tr>
  <tr><td>on site</td><td class="n">${N(al.reduce((a,l)=>a+l.on,0))}</td></tr><tr><td>Status</td><td>${p.closed?'Closed':'Active'}</td></tr></table>
  <div class="note">${E(nextStep(p))}</div>`,src:'live',prov:{pr:p.id},acts}}
