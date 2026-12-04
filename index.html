@@ -1127,8 +1127,8 @@ async function wipeAllData(){const n={pr:Object.keys(PRS).length,ln:Object.keys(
  try{await DB.batch(ops);toast('تم مسح '+n.pr+' PR و '+n.doc+' وثيقة — ارفع الملفات من الأول')}catch(e){toast('فشل المسح: '+e.message)}}
 /* repair: lines imported by the previous build were saved as To Decide — put them back to Owned */
 const srcFixList=()=>Object.values(LN).filter(l=>(l.by==='import'||!l.by)&&(!l.src||l.src==='TBD'));
-let SRCFIXDONE=false,SRCFIXT=null;
-function scheduleSrcFix(){if(SRCFIXDONE||!ISADMIN)return;clearTimeout(SRCFIXT);SRCFIXT=setTimeout(autoFixSrc,3000)}
+let SRCFIXDONE=true,SRCFIXT=null; /* auto-repair disabled: the source rule below decides To Decide / Owned / Rental */
+function scheduleSrcFix(){}
 async function autoFixSrc(){if(SRCFIXDONE||!ISADMIN)return;const ls=srcFixList();if(!ls.length)return;SRCFIXDONE=true;
  try{await DB.batch(ls.map(l=>['s','fs_line',l.id,{...l,src:'Owned'}]));toast('اتصلح تلقائيًا: '+ls.length+' بند رجع Owned بدل To Decide ✓')}
  catch(e){SRCFIXDONE=false;toast('مش قادر يصلّح لوحده — افتح ⚙ الإعدادات ودوس 🔁 رجّع بنود To Decide لـ Owned')}}
@@ -1136,6 +1136,33 @@ async function fixImportedSrc(){const ls=srcFixList();
  if(!ls.length)return toast('مفيش بنود To Decide مستوردة — كله مظبوط ✓');
  if(!confirm('هتتحول '+ls.length+' بند من To Decide لـ Owned؟\n\nده بيرجّع البنود المستوردة لمصدرها الأصلي. لو في بنود أنت سايبها To Decide بقصد، ظبّطها بعد كده من الـPR.'))return;
  try{const ops=ls.map(l=>['s','fs_line',l.id,{...l,src:'Owned'}]);await DB.batch(ops);toast('تم — '+ls.length+' بند بقوا Owned. اعمل ريفريش')}catch(e){toast('فشل التعديل: '+e.message)}}
+
+/* ===== Source rule =====
+   any item covered by a PO                       -> Rental
+   a PR with no quantity delivered from the store -> To Decide (so you take the decision)
+   otherwise                                      -> Owned            */
+function classifyLine(req,poQty,ownDel){const r=+req||0,p=Math.min(r,+poQty||0),out=[];if(p>0)out.push({src:'Rental',qty:p});const rest=r-p;if(rest>0)out.push({src:ownDel?'Owned':'TBD',qty:rest});return out}
+function srcIndex(){const po={},own={};Object.values(DL).forEach(l=>{const d=DOC[l.doc];if(!d)return;const ref=String(d.ref||'').trim();if(!ref)return;const q=+l.qty||0;if(d.type==='po'){const m=po[ref]||(po[ref]={});m[l.code]=(m[l.code]||0)+q}else if((d.type==='dlv'||d.type==='alc')&&d.party!=='Ext')own[ref]=(own[ref]||0)+q});return{po,own}}
+function reclassPlan(){const ix=srcIndex(),ops=[],S={Rental:0,Owned:0,TBD:0,Asset:0,qR:0,qO:0,qT:0,split:0,changed:0,prs:new Set(),skipped:0,pr0:new Set(),ids:new Set()},byPR={};
+ Object.values(LN).forEach(l=>(byPR[l.pr]=byPR[l.pr]||[]).push(l));
+ Object.values(PRS).forEach(p=>{const ls=byPR[p.id]||[],own=ix.own[p.no]||0,po=ix.po[p.no]||{},gr={};
+  ls.forEach(l=>{const k=l.code||('#'+l.id);(gr[k]=gr[k]||[]).push(l)});
+  Object.keys(gr).forEach(code=>{const g=gr[code].sort((a,b)=>(a.sr||0)-(b.sr||0)||String(a.id).localeCompare(String(b.id)));
+   const mine=g.every(l=>l.src!=='Asset'&&(l.by==='import'||p.by==='import'));
+   if(!mine){S.skipped+=g.length;g.forEach(l=>{const s=l.src||'TBD';S[s]=(S[s]||0)+1;S['q'+(s==='Rental'?'R':s==='Owned'?'O':s==='TBD'?'T':'A')]=(S['q'+(s==='Rental'?'R':s==='Owned'?'O':s==='TBD'?'T':'A')]||0)+(+l.qty||0)});return}
+   const req=g.reduce((a,l)=>a+(+l.qty||0),0),want=classifyLine(req,po[code],own);
+   if(want.length>1&&g.length<want.length)S.split++;
+   want.forEach((w,i)=>{S[w.src]++;S['q'+(w.src==='Rental'?'R':w.src==='Owned'?'O':'T')]+=w.qty;const cur=g[i];
+    if(cur){if(cur.src!==w.src||(+cur.qty||0)!==w.qty){ops.push(['s','fs_line',cur.id,{...cur,src:w.src,qty:w.qty}]);S.changed++;S.prs.add(p.no)}}
+    else{const b=g[0],id=b.id+'_s'+(i+1);ops.push(['s','fs_line',id,{...b,id,src:w.src,qty:w.qty,by:'import'}]);S.changed++;S.prs.add(p.no)}});
+   g.slice(want.length).forEach(l=>{ops.push(['d','fs_line',l.id]);S.changed++;S.prs.add(p.no)})});
+  if(!own&&!Object.keys(po).length&&ls.length)S.pr0.add(p.no)});
+ return{ops,S}}
+async function reclassSources(){if(!ISADMIN)return toast('للأدمن بس');const{ops,S}=reclassPlan();
+ if(!ops.length)return toast('التصنيف مظبوط أصلاً ✓ — مفيش حاجة تتغير');
+ const msg='تصنيف مصادر البنود بالقاعدة:\n• أي بند عليه PO ← Rental\n• أي PR مفيهوش ولا كمية متوردة من المخزن ← To Decide\n• غير كده ← Owned\n\nالنتيجة بعد التطبيق:\n   Rental: '+N(S.Rental)+' بند ('+N(S.qR)+' قطعة)\n   Owned: '+N(S.Owned)+' بند ('+N(S.qO)+' قطعة)\n   To Decide: '+N(S.TBD)+' بند ('+N(S.qT)+' قطعة) — منهم '+S.pr0.size+' PR مفيهوش أي توريد\n\nهيتغير '+N(S.changed)+' سجل في '+S.prs.size+' PR'+(S.split?' ('+S.split+' بند هيتقسم لأن الـ PO بيغطي جزء بس)':'')+(S.skipped?'\nمتجاهل '+S.skipped+' بند (أصول أو اتعدّلوا يدويًا)':'')+'\n\nمفيش رجوع بعد كده. نكمّل؟';
+ if(!confirm(msg))return;
+ try{await DB.batch(ops);toast('تم — '+N(S.changed)+' تغيير في '+S.prs.size+' PR · To Decide دلوقتي '+N(S.TBD)+' بند ✓')}catch(e){toast('فشل التصنيف: '+e.message)}}
 let MDREP=false;function mdReplace(){MDREP=true;$('fmd').click()}
 async function mdWipe(){const n=Object.keys(MD).length;if(!n)return;if(!confirm('Delete ALL '+n+' Master Data items?\n\nPR lines already saved keep their own copy of the data; only the pick-list is emptied.\nThis cannot be undone.'))return;await DB.batch(Object.keys(MD).map(id=>['d','fs_master',id]));toast(n+' items deleted')}
 const FAM={CK:'Cuplock',CL:'Cuplock',TN:'Cuplock',CB:'Cross Brace',FR:'Frames',SR:'Shoring',RZ:'Shoring',VN:'Shoring',SO:'Soldier & Waling',SK:'Soldier & Waling',SN:'Soldier & Waling',SB:'Beams',HB:'Beams',HC:'Beams',TQ:'Tubes',TR:'Tie Rods',CU:'Couplers',BJ:'Jacks & Bases',BP:'Jacks & Bases',UJ:'Heads',UH:'Heads',FH:'Heads',HN:'Heads',EO:'Eco-Form',EI:'Eco-Form',EK:'Eco-Form',EG:'Eco-Form',ED:'Eco-Form',TZ:'Tech-Form',VF:'Variform',AB:'Alum Beams',PP:'Props',TU:'Props',PS:'Push-Pull',ST:'Stairs',SF:'Scaffold',SZ:'Scaffold',MS:'Mobile & Ladders',CF:'Filler & Bracket',AS:'Filler & Bracket',HA:'Tools',BO:'Consumables',RI:'Consumables',RX:'Consumables',RY:'Consumables'};
@@ -1184,7 +1211,10 @@ function opsFor(r,pj,un){const ops=[],P=pj.name,hd={project:P,od:pj.od||'',plant
  const docOps=(id,head,items,qk)=>{Object.values(DL).filter(l=>l.doc===id).forEach(l=>ops.push(['d','fs_dline',l.id]));const ls=items.filter(x=>x[qk]>0);if(!ls.length){if(DOC[id])ops.push(['d','fs_doc',id]);return}
   ls.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_dline',id+'_'+(i+1),{doc:id,sr:i+1,code:m.code,sap:m.sap,name:m.name,qty:x[qk],weight:m.weight,price:m.price,project:P}])});ops.push(['s','fs_doc',id,{...head,project:P,n:ls.length,by:'import',at:now}])};
  r.docs.forEach(d=>{if(d.own){const id=d.no;Object.values(LN).filter(l=>l.pr===id).forEach(l=>ops.push(['d','fs_line',l.id]));const rq=d.items.filter(x=>x.req>0);
-   rq.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_line',id+'_'+(i+1),{pr:id,prNo:d.no,date:ymd(d.date),...hd,group:d.cat,sr:i+1,code:m.code,sap:m.sap,name:m.name,src:'Owned',qty:x.req,weight:m.weight,price:m.price,rent:m.rent,by:'import',at:now}])});
+    const poq={};r.docs.filter(z=>!z.own&&String(z.linked||'').trim()===String(d.no).trim()).forEach(z=>z.items.forEach(x=>{if(x.req>0)poq[x.code]=(poq[x.code]||0)+x.req}));
+    {const dbpo=srcIndex().po[d.no]||{};Object.keys(dbpo).forEach(c=>{if(!poq[c])poq[c]=dbpo[c]})}
+    const ownDel=d.items.reduce((a,x)=>a+(+x.del||0),0)>0;let ln=0;
+    rq.forEach(x=>{const m=info(x);classifyLine(x.req,poq[x.code],ownDel).forEach(w=>{ln++;ops.push(['s','fs_line',id+'_'+ln,{pr:id,prNo:d.no,date:ymd(d.date),...hd,group:d.cat,sr:ln,code:m.code,sap:m.sap,name:m.name,src:w.src,qty:w.qty,weight:m.weight,price:m.price,rent:m.rent,by:'import',at:now}])})});
    ops.push(['s','fs_pr',id,{no:d.no,date:ymd(d.date),...hd,group:d.cat,n:rq.length,at:now,by:'import'}]);
    docOps('dlv_IMP-'+d.no,{type:'dlv',party:'HAC',no:'IMP-'+d.no,date:ymd(d.ld||d.date),from:'HAC Store',to:P,ref:d.no,vendor:''},d.items,'del');
    docOps('ret_IMP-'+d.no,{type:'ret',party:'HAC',no:'IMP-'+d.no,date:ymd(d.lr||d.date),from:P,to:'HAC Store',ref:d.no,vendor:''},d.items,'ret')}
@@ -1221,7 +1251,7 @@ function impPj(){const a=Object.values(PJ).sort((x,y)=>x.name.localeCompare(y.na
  <textarea id="pjt" rows="4" style="width:100%" placeholder="Mivida Gardens&#9;Eng. Hamdy Swillam&#9;Plant name&#9;5678"></textarea>
  <div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn p" onclick="addProjects()">Save pasted rows</button><button class="btn sm" onclick="seedProjects()">load ${Object.keys(OD_SEED).length} portal project + OD</button><button class="btn sm" onclick="fixNames()">Fix name format</button><button class="btn sm" onclick="cleanImported()">delete projects without OD</button><button class="btn sm" onclick="fps.click()">Import Plant + SAP from Rental Database</button></div>
  <div class="note">${a.length} projects in the list · زر 🗑 بيمسح المشروع بكل بياناته (PR + PO + حركات) علشان ترفعه من الأول.</div>
-   <div style="display:flex;gap:7px;flex-wrap:wrap;margin:6px 0"><button class="btn dg" onclick="wipeAllData()">🗑 مسح كل بيانات المشاريع (PR + وثائق) — أبدأ من الأول</button><button class="btn sm" onclick="fixImportedSrc()">🔁 رجّع بنود To Decide لـ Owned</button></div>
+   <div style="display:flex;gap:7px;flex-wrap:wrap;margin:6px 0"><button class="btn dg" onclick="wipeAllData()">🗑 مسح كل بيانات المشاريع (PR + وثائق) — أبدأ من الأول</button><button class="btn sm" onclick="reclassSources()">🔁 صنّف المصادر: PO ← Rental · مفيش توريد ← To Decide</button></div>
  ${a.length?`<div class="prevTw" style="max-height:none"><table style="min-width:0"><tr><th>Project</th><th>OD</th><th>Plant</th><th>SAP</th><th></th></tr>${a.map(p=>`<tr><td><b>${E(p.name)}</b></td><td>${inp(p,'od')}</td><td>${inp(p,'plant')}</td><td>${inp(p,'sap')}</td><td style="white-space:nowrap"><button class="btn sm ic dg" title="remove from the list only" aria-label="delete" onclick="delProject(${Q(p.id)})">✕</button><button class="btn sm ic dg" title="delete the project with all its PR / PO data" aria-label="delete all data" onclick="purgeProject(${Q(p.id)})">🗑</button></td></tr>`).join('')}</table></div>`:''}`}
 function impVn(){const a=Object.values(VND),nS=a.reduce((z,v)=>z+(Array.isArray(v.stores)?v.stores.filter(Boolean).length:0),0);
  return`<div class="note">Paste from Excel with columns <b>V. No · Supplier name · stores (separate with ;) · phone · Email</b> (separated by Tab, one supplier per line) — existing rows are updated by  V. No. everything logged here appears in From / To in documents and the supplier field in Rental PO.</div>
@@ -3439,8 +3469,8 @@ function renderSet(){if(!SETOPEN)return;const p=setProf(),gap=(lbl,n)=>n?`<tr><t
  <div><div class="sec">مصادر البنود في الداتا (لايف)</div>
  ${(()=>{const ln=Object.values(LN),c=s=>ln.filter(l=>(l.src||'TBD')===s).length,q=s=>ln.filter(l=>(l.src||'TBD')===s).reduce((a,l)=>a+(+l.qty||0),0);
   return`<table style="min-width:0"><tr><th>المصدر</th><th class="n">بنود</th><th class="n">كمية</th></tr>${SRC.map(s=>`<tr><td><span class="tg ${s}">${SL[s]}</span></td><td class="n">${N(c(s))}</td><td class="n">${N(q(s))}</td></tr>`).join('')}</table>`})()}
- <div class="note">To Decide = بنود لسه ماعندهاش مصدر. لو كل حاجة طالعة To Decide بعد الرفع، يبقى الرفع سجّلها غلط — الزرار تحت بيرجّعها Owned مرة واحدة.</div>
- <div style="margin-top:7px"><button class="btn sm" onclick="fixImportedSrc()">🔁 رجّع بنود To Decide المستوردة لـ Owned</button></div></div>
+ <div class="note">القاعدة: أي بند عليه <b>PO</b> = Rental · أي <b>PR مفيهوش ولا كمية متوردة</b> من المخزن = To Decide (علشان تاخد فيه قرار) · غير كده Owned. الزرار تحت بيطبّقها على الداتا الموجودة بعد ما يعرضلك النتيجة.</div>
+ <div style="margin-top:7px"><button class="btn p" onclick="reclassSources()">🔁 صنّف المصادر بالقاعدة (PO ← Rental · مفيش توريد ← To Decide)</button></div></div>
  <div><div class="sec">Defaults</div><div class="fg">
   <div class="fl"><label>${SETL.months}</label><input type="number" min="1" step="1" value="${SET.months}" onchange="setSet('months',this.value)"><div style="font-size:11px;color:var(--dim);margin-top:3px">filled automatically on any new PR</div></div>
   <div class="fl"><label>${SETL.waste}</label><input type="number" min="0" step="0.5" value="${SET.waste}" onchange="setSet('waste',this.value)"><div style="font-size:11px;color:var(--dim);margin-top:3px">The area calculator starts with this</div></div>
