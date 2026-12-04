@@ -569,6 +569,7 @@ body.is-viewer #pgsel,body.is-proj #pgsel{display:none}
         <button class="btn sm" id="docBtn" onclick="openDoc('dlv')">+ Document</button>
         <button class="btn sm" onclick="expCSV()">Export CSV</button>
         <button class="btn sm p" onclick="openImport()">⇪ Upload sheets</button>
+        <button class="btn sm" id="srcBtn" onclick="reclassSources()" title="PO ← Rental · PR مفيهوش توريد ← To Decide">🔁 Sources</button>
         <button class="btn sm" onclick="expExcel()">⬇ Full Excel</button>
         <span class="sp"></span>
         <span id="scope" style="font:600 12px 'JetBrains Mono';color:var(--dim)"></span>
@@ -714,7 +715,7 @@ const ALLOW={tbd:['decided'],decided:['po','part'],po:['part'],part:['full'],ful
 function setConn(c,t,s){const e=$('conn');e.className='chip '+c;$('ct').textContent=c==='live'?'live':t;$('cs').textContent=s;e.title=t+' · '+s}
 let ROLEU=null;
 function applyRole(){if(MYPROJ)PSEL=MYPROJ;{const ae=$('acctEmail');if(ae)ae.textContent=(au.currentUser||{}).email||''}const r=$('role');r.textContent=ISADMIN?'Admin':MYPROJ?MYPROJ:'View only';r.className='role '+(ISADMIN?'admin':MYPROJ?'proj':'');document.body.classList.toggle('is-viewer',RO);document.body.classList.toggle('is-proj',!!MYPROJ);document.body.classList.toggle('is-noexp',!ISADMIN);
- $('newBtn').disabled=!canCreatePR();$('docBtn').disabled=!ISADMIN;{const bk=$('bkBtn');if(bk)bk.style.display=ISADMIN?'':'none'}}
+ $('newBtn').disabled=!canCreatePR();$('docBtn').disabled=!ISADMIN;{const sb=$('srcBtn');if(sb)sb.style.display=ISADMIN?'':'none'}{const bk=$('bkBtn');if(bk)bk.style.display=ISADMIN?'':'none'}}
 au.onAuthStateChanged(async u=>{
  if(!u){if(ROLEU){ROLEU();ROLEU=null}stopPresence();stopAll();$('login').style.display='grid';$('out').style.display='none';$('role').textContent='—';$('role').className='role';setConn('wait','needs sign-in','sign in');return}
  $('login').style.display='none';$('out').style.display='inline-flex';
@@ -1142,25 +1143,26 @@ async function fixImportedSrc(){const ls=srcFixList();
    a PR with no quantity delivered from the store -> To Decide (so you take the decision)
    otherwise                                      -> Owned            */
 function classifyLine(req,poQty,ownDel){const r=+req||0,p=Math.min(r,+poQty||0),out=[];if(p>0)out.push({src:'Rental',qty:p});const rest=r-p;if(rest>0)out.push({src:ownDel?'Owned':'TBD',qty:rest});return out}
-function srcIndex(){const po={},own={};Object.values(DL).forEach(l=>{const d=DOC[l.doc];if(!d)return;const ref=String(d.ref||'').trim();if(!ref)return;const q=+l.qty||0;if(d.type==='po'){const m=po[ref]||(po[ref]={});m[l.code]=(m[l.code]||0)+q}else if((d.type==='dlv'||d.type==='alc')&&d.party!=='Ext')own[ref]=(own[ref]||0)+q});return{po,own}}
+function srcIndex(){const po={},own={};Object.values(DL).forEach(l=>{const d=DOC[l.doc];if(!d)return;const ref=String(d.ref||'').trim();if(!ref)return;const q=+l.qty||0,ck=String(l.code||'').trim().toUpperCase();if(d.type==='po'){const m=po[ref]||(po[ref]={});m[ck]=(m[ck]||0)+q}else if((d.type==='dlv'||d.type==='alc')&&d.party!=='Ext')own[ref]=(own[ref]||0)+q});return{po,own}}
 function reclassPlan(){const ix=srcIndex(),ops=[],S={Rental:0,Owned:0,TBD:0,Asset:0,qR:0,qO:0,qT:0,split:0,changed:0,prs:new Set(),skipped:0,pr0:new Set(),ids:new Set()},byPR={};
  Object.values(LN).forEach(l=>(byPR[l.pr]=byPR[l.pr]||[]).push(l));
  Object.values(PRS).forEach(p=>{const ls=byPR[p.id]||[],own=ix.own[p.no]||0,po=ix.po[p.no]||{},gr={};
   ls.forEach(l=>{const k=l.code||('#'+l.id);(gr[k]=gr[k]||[]).push(l)});
   Object.keys(gr).forEach(code=>{const g=gr[code].sort((a,b)=>(a.sr||0)-(b.sr||0)||String(a.id).localeCompare(String(b.id)));
-   const mine=g.every(l=>l.src!=='Asset'&&(l.by==='import'||p.by==='import'));
+   const mine=g.every(l=>l.src!=='Asset');
    if(!mine){S.skipped+=g.length;g.forEach(l=>{const s=l.src||'TBD';S[s]=(S[s]||0)+1;S['q'+(s==='Rental'?'R':s==='Owned'?'O':s==='TBD'?'T':'A')]=(S['q'+(s==='Rental'?'R':s==='Owned'?'O':s==='TBD'?'T':'A')]||0)+(+l.qty||0)});return}
-   const req=g.reduce((a,l)=>a+(+l.qty||0),0),want=classifyLine(req,po[code],own);
+   const req=g.reduce((a,l)=>a+(+l.qty||0),0),want=classifyLine(req,po[String(code).trim().toUpperCase()],own);
    if(want.length>1&&g.length<want.length)S.split++;
    want.forEach((w,i)=>{S[w.src]++;S['q'+(w.src==='Rental'?'R':w.src==='Owned'?'O':'T')]+=w.qty;const cur=g[i];
     if(cur){if(cur.src!==w.src||(+cur.qty||0)!==w.qty){ops.push(['s','fs_line',cur.id,{...cur,src:w.src,qty:w.qty}]);S.changed++;S.prs.add(p.no)}}
     else{const b=g[0],id=b.id+'_s'+(i+1);ops.push(['s','fs_line',id,{...b,id,src:w.src,qty:w.qty,by:'import'}]);S.changed++;S.prs.add(p.no)}});
    g.slice(want.length).forEach(l=>{ops.push(['d','fs_line',l.id]);S.changed++;S.prs.add(p.no)})});
   if(!own&&!Object.keys(po).length&&ls.length)S.pr0.add(p.no)});
+ {const nos=new Set(Object.values(PRS).map(p=>String(p.no).trim()));S.orphanPO=Object.keys(ix.po).filter(r=>!nos.has(r)).length}
  return{ops,S}}
 async function reclassSources(){if(!ISADMIN)return toast('للأدمن بس');const{ops,S}=reclassPlan();
  if(!ops.length)return toast('التصنيف مظبوط أصلاً ✓ — مفيش حاجة تتغير');
- const msg='تصنيف مصادر البنود بالقاعدة:\n• أي بند عليه PO ← Rental\n• أي PR مفيهوش ولا كمية متوردة من المخزن ← To Decide\n• غير كده ← Owned\n\nالنتيجة بعد التطبيق:\n   Rental: '+N(S.Rental)+' بند ('+N(S.qR)+' قطعة)\n   Owned: '+N(S.Owned)+' بند ('+N(S.qO)+' قطعة)\n   To Decide: '+N(S.TBD)+' بند ('+N(S.qT)+' قطعة) — منهم '+S.pr0.size+' PR مفيهوش أي توريد\n\nهيتغير '+N(S.changed)+' سجل في '+S.prs.size+' PR'+(S.split?' ('+S.split+' بند هيتقسم لأن الـ PO بيغطي جزء بس)':'')+(S.skipped?'\nمتجاهل '+S.skipped+' بند (أصول أو اتعدّلوا يدويًا)':'')+'\n\nمفيش رجوع بعد كده. نكمّل؟';
+ const msg='تصنيف مصادر البنود بالقاعدة:\n• أي بند عليه PO ← Rental\n• أي PR مفيهوش ولا كمية متوردة من المخزن ← To Decide\n• غير كده (PR اتورّد منه حاجة) ← Owned\n\nالنتيجة بعد التطبيق:\n   Rental: '+N(S.Rental)+' بند ('+N(S.qR)+' قطعة)\n   Owned: '+N(S.Owned)+' بند ('+N(S.qO)+' قطعة)\n   To Decide: '+N(S.TBD)+' بند ('+N(S.qT)+' قطعة) — منهم '+S.pr0.size+' PR مفيهوش أي توريد\n\nهيتغير '+N(S.changed)+' سجل في '+S.prs.size+' PR'+(S.split?' ('+S.split+' بند هيتقسم لأن الـ PO بيغطي جزء بس)':'')+(S.skipped?'\nمتجاهل '+S.skipped+' بند (Assets)':'')+(S.orphanPO?'\n⚠ في '+S.orphanPO+' PO رقم الـPR بتاعها مش لاقيه PR — راجعها':'')+'\n\nمفيش رجوع بعد كده. نكمّل؟';
  if(!confirm(msg))return;
  try{await DB.batch(ops);toast('تم — '+N(S.changed)+' تغيير في '+S.prs.size+' PR · To Decide دلوقتي '+N(S.TBD)+' بند ✓')}catch(e){toast('فشل التصنيف: '+e.message)}}
 let MDREP=false;function mdReplace(){MDREP=true;$('fmd').click()}
