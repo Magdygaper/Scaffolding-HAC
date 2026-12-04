@@ -3538,8 +3538,17 @@ function data(){
    }
   });
  });
+ var rq={};
+ Object.keys(LN||{}).forEach(function(id){
+  var l=LN[id],k=UC(l.code);if(!k)return;
+  var p=PRS[l.pr]||{},no=String(l.prNo||p.no||l.pr||'-'),e=get(k,l),kk=k+'|'+no,r=rq[kk];
+  if(!r){r=rq[kk]={code:k,project:l.project||p.project||'-',pr:no,pid:p.id||l.pr,qty:0,src:{},closed:!!p.closed,date:l.date||p.date||''};
+   var dv=((ix.dv||{})[no]||{});r.del=dv[k]!=null?dv[k]:(dv[l.code]||0);r.site=((ob[no]||{})[k])||0}
+  r.qty+=(+l.qty||0);r.src[l.src||'TBD']=1;
+ });
+ Object.keys(rq).forEach(function(kk){var r=rq[kk];I[r.code].reqd=(I[r.code].reqd||[]);I[r.code].reqd.push(r)});
  Object.keys(I).forEach(function(k){
-  var e=I[k];e.sup.sort(function(a,b){return b.sur-a.sur});e.dem.sort(function(a,b){return String(a.date).localeCompare(String(b.date))});
+  var e=I[k];e.reqd=(e.reqd||[]).sort(function(a,b){return b.qty-a.qty});e.reqT=e.reqd.reduce(function(a,r){return a+r.qty},0);e.sup.sort(function(a,b){return b.sur-a.sur});e.dem.sort(function(a,b){return String(a.date).localeCompare(String(b.date))});
   e.sur=e.sup.reduce(function(a,s){return a+s.sur},0);e.need=e.dem.reduce(function(a,d){return a+d.need},0);
   e.dem.forEach(function(d){
    var need=d.need;d.cov=0;
@@ -3571,6 +3580,9 @@ function results(){
 var tag=function(s){return '<span class="tg '+s+'">'+E((window.SL&&SL[s])||s)+'</span>'};
 var th=function(a){return '<tr>'+a.map(function(x){return '<th'+(x[1]?' class="n"':'')+'>'+x[0]+'</th>'}).join('')+'</tr>'};
 function card(e){
+ var reqd=e.reqd.length?'<table class="bkt">'+th([['Project'],['PR'],['Requested',1],['Delivered',1],['On site (ours)',1],['Source'],['PR status']])+
+  e.reqd.map(function(r){return '<tr class="cl" onclick="bulkPR('+jq(r.pid)+')"><td><b>'+E(r.project)+'</b></td><td>'+E(r.pr)+'</td><td class="n"><b>'+N(r.qty)+'</b></td><td class="n">'+N(r.del)+'</td><td class="n">'+N(r.site)+'</td><td>'+Object.keys(r.src).map(tag).join(' ')+'</td><td>'+(r.closed?'<span class="tg Closed">Closed</span>':'<span class="tg Owned">Open</span>')+'</td></tr>'}).join('')+'</table>'
+  :'<div class="note">مفيش PR طالب الكود ده.</div>';
  var sup=e.sup.length?'<table class="bkt">'+th([['Project'],['PR'],['On site',1],['Required in PR',1],['Surplus',1],['PR status']])+
   e.sup.map(function(s){return '<tr class="cl" onclick="bulkPR('+jq(s.pid)+')"><td><b>'+E(s.project)+'</b></td><td>'+E(s.pr)+'</td><td class="n">'+N(s.bal)+'</td><td class="n">'+N(s.req)+'</td><td class="n"><b style="color:var(--gr)">'+N(s.sur)+'</b></td><td>'+(s.closed?'<span class="tg Closed">Closed — idle</span>':'<span class="tg Owned">Open — over-delivered</span>')+'</td></tr>'}).join('')+'</table>'
   :'<div class="note">مفيش زيادة من الصنف ده في أي مشروع حاليًا.</div>';
@@ -3583,7 +3595,8 @@ function card(e){
  var kp=function(l,v,c){return '<span class="adv-pill" style="color:'+c+'">'+l+': <b>'+v+'</b></span>'};
  return '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:16px;color:var(--ac)">'+E(e.code)+'</b><span>'+E(e.name||'-')+'</span><span class="mu" style="font-size:12px">'+E(e.sap||'')+' '+E(e.group||'')+'</span></div>'+
   '<div style="margin-bottom:10px">'+kp('Surplus in projects',N(e.sur),'var(--gr)')+kp('Still to supply',N(e.need),'var(--rd)')+kp('Can be covered by transfer',N(e.cover),'var(--bl)')+(e.save?kp('Saving EGP',N(e.save),'var(--gr)'):'')+'</div>'+
-  '<div style="font-weight:700;margin:8px 0 4px">فيه زيادة في</div><div class="tw bktw">'+sup+'</div>'+
+  '<div style="font-weight:700;margin:8px 0 4px">مطلوب في (كل المشاريع اللي طالبته) — إجمالي '+N(e.reqT)+'</div><div class="tw bktw">'+reqd+'</div>'+
+  '<div style="font-weight:700;margin:12px 0 4px">فيه زيادة في</div><div class="tw bktw">'+sup+'</div>'+
   '<div style="font-weight:700;margin:12px 0 4px">طالبه ولسه مش متورد</div><div class="tw bktw">'+dem+'</div>'+
   '<div style="font-weight:700;margin:12px 0 4px">تحويلات مقترحة (بدل الإيجار)</div><div class="tw bktw">'+sg+'</div></div>';
 }
@@ -3610,13 +3623,15 @@ window.bulkOpen=window.bulkPR;
 window.bulkXlsx=function(){
  var rows=results().rows;if(!rows.length)return toast('Nothing to export');
  if(!window.XLSX)return toast('Excel library did not load — check the connection');
- var S=[],Dm=[],T=[];
+ var S=[],Dm=[],T=[],R=[];
  rows.forEach(function(e){
+  e.reqd.forEach(function(r){R.push({Code:e.code,Description:e.name,Project:r.project,PR:r.pr,Requested:r.qty,Delivered:r.del,'On site (ours)':r.site,Source:Object.keys(r.src).join('+'),'PR status':r.closed?'Closed':'Open'})});
   e.sup.forEach(function(s){S.push({Code:e.code,Description:e.name,Project:s.project,PR:s.pr,'On site':s.bal,'Required in PR':s.req,Surplus:s.sur,'PR status':s.closed?'Closed':'Open'})});
   e.dem.forEach(function(d){Dm.push({Code:e.code,Description:e.name,Project:d.project,PR:d.pr,'Still to supply':d.need,Source:d.src.join('+'),'Covered by transfer':d.cov||0})});
   e.sug.forEach(function(s){T.push({Code:e.code,Description:e.name,'From project':s.from,'From PR':s.fpr,'To project':s.to,'To PR':s.tpr,Qty:s.q,'Saving EGP':s.sv})});
  });
  var wb=XLSX.utils.book_new();
+ XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(R),'Requested in');
  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(S),'Surplus');
  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(Dm),'Still to supply');
  XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(T),'Suggested transfers');
