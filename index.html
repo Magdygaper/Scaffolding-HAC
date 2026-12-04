@@ -1096,6 +1096,10 @@ async function cleanImported(){const keep=new Set(Object.keys(OD_SEED).map(n=>tc
 async function fixNames(){const ops=Object.values(PJ).filter(p=>p.name!==tc(p.name)).map(p=>['s','fs_project',p.id,{...p,name:tc(p.name)}]);if(!ops.length)return toast('All names already in the right format');await DB.batch(ops);toast(ops.length+' names fixed')}
 async function setPj(id,k,v){await DB.set('fs_project',id,{...PJ[id],[k]:v.trim()})}
 async function delProject(id){if(!confirm('Remove '+PJ[id].name+' from the list? Existing PRs keep their project name.'))return;await DB.del('fs_project',id)}
+async function purgeProject(id){const p=PJ[id];if(!p)return;const nx=Object.values(PRS).filter(r=>(r.project||'')===p.name),nd=Object.values(DOC).filter(d=>(d.project||'')===p.name),nl=Object.values(LN).filter(l=>nx.some(r=>r.id===l.pr)),ndl=Object.values(DL).filter(l=>nd.some(d=>d.id===l.doc));
+ if(!confirm('Delete '+p.name+' with ALL its data?\n\n'+nx.length+' PR(s) · '+nl.length+' PR line(s) · '+nd.length+' document(s) · '+ndl.length+' document line(s)\nThe project is also removed from the list. Master Data is not touched.\n\nThis cannot be undone.'))return;
+ const ops=[];nl.forEach(l=>ops.push(['d','fs_line',l.id]));nx.forEach(r=>ops.push(['d','fs_pr',r.id]));ndl.forEach(l=>ops.push(['d','fs_dline',l.id]));nd.forEach(d=>ops.push(['d','fs_doc',d.id]));ops.push(['d','fs_project',id]);
+ await DB.batch(ops);toast(p.name+' deleted — '+nx.length+' PR · '+nd.length+' document. Upload the file again from scratch')}
 let MDREP=false;function mdReplace(){MDREP=true;$('fmd').click()}
 async function mdWipe(){const n=Object.keys(MD).length;if(!n)return;if(!confirm('Delete ALL '+n+' Master Data items?\n\nPR lines already saved keep their own copy of the data; only the pick-list is emptied.\nThis cannot be undone.'))return;await DB.batch(Object.keys(MD).map(id=>['d','fs_master',id]));toast(n+' items deleted')}
 const FAM={CK:'Cuplock',CL:'Cuplock',TN:'Cuplock',CB:'Cross Brace',FR:'Frames',SR:'Shoring',RZ:'Shoring',VN:'Shoring',SO:'Soldier & Waling',SK:'Soldier & Waling',SN:'Soldier & Waling',SB:'Beams',HB:'Beams',HC:'Beams',TQ:'Tubes',TR:'Tie Rods',CU:'Couplers',BJ:'Jacks & Bases',BP:'Jacks & Bases',UJ:'Heads',UH:'Heads',FH:'Heads',HN:'Heads',EO:'Eco-Form',EI:'Eco-Form',EK:'Eco-Form',EG:'Eco-Form',ED:'Eco-Form',TZ:'Tech-Form',VF:'Variform',AB:'Alum Beams',PP:'Props',TU:'Props',PS:'Push-Pull',ST:'Stairs',SF:'Scaffold',SZ:'Scaffold',MS:'Mobile & Ladders',CF:'Filler & Bracket',AS:'Filler & Bracket',HA:'Tools',BO:'Consumables',RI:'Consumables',RX:'Consumables',RY:'Consumables'};
@@ -1144,7 +1148,7 @@ function opsFor(r,pj,un){const ops=[],P=pj.name,hd={project:P,od:pj.od||'',plant
  const docOps=(id,head,items,qk)=>{Object.values(DL).filter(l=>l.doc===id).forEach(l=>ops.push(['d','fs_dline',l.id]));const ls=items.filter(x=>x[qk]>0);if(!ls.length){if(DOC[id])ops.push(['d','fs_doc',id]);return}
   ls.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_dline',id+'_'+(i+1),{doc:id,sr:i+1,code:m.code,sap:m.sap,name:m.name,qty:x[qk],weight:m.weight,price:m.price,project:P}])});ops.push(['s','fs_doc',id,{...head,project:P,n:ls.length,by:'import',at:now}])};
  r.docs.forEach(d=>{if(d.own){const id=d.no;Object.values(LN).filter(l=>l.pr===id).forEach(l=>ops.push(['d','fs_line',l.id]));const rq=d.items.filter(x=>x.req>0);
-   rq.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_line',id+'_'+(i+1),{pr:id,prNo:d.no,date:ymd(d.date),...hd,group:d.cat,sr:i+1,code:m.code,sap:m.sap,name:m.name,src:'Owned',qty:x.req,weight:m.weight,price:m.price,rent:m.rent,by:'import',at:now}])});
+   rq.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_line',id+'_'+(i+1),{pr:id,prNo:d.no,date:ymd(d.date),...hd,group:d.cat,sr:i+1,code:m.code,sap:m.sap,name:m.name,src:'TBD',qty:x.req,weight:m.weight,price:m.price,rent:m.rent,by:'import',at:now}])});
    ops.push(['s','fs_pr',id,{no:d.no,date:ymd(d.date),...hd,group:d.cat,n:rq.length,at:now,by:'import'}]);
    docOps('dlv_IMP-'+d.no,{type:'dlv',party:'HAC',no:'IMP-'+d.no,date:ymd(d.ld||d.date),from:'HAC Store',to:P,ref:d.no,vendor:''},d.items,'del');
    docOps('ret_IMP-'+d.no,{type:'ret',party:'HAC',no:'IMP-'+d.no,date:ymd(d.lr||d.date),from:P,to:'HAC Store',ref:d.no,vendor:''},d.items,'ret')}
@@ -1181,7 +1185,7 @@ function impPj(){const a=Object.values(PJ).sort((x,y)=>x.name.localeCompare(y.na
  <textarea id="pjt" rows="4" style="width:100%" placeholder="Mivida Gardens&#9;Eng. Hamdy Swillam&#9;Plant name&#9;5678"></textarea>
  <div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn p" onclick="addProjects()">Save pasted rows</button><button class="btn sm" onclick="seedProjects()">load ${Object.keys(OD_SEED).length} portal project + OD</button><button class="btn sm" onclick="fixNames()">Fix name format</button><button class="btn sm" onclick="cleanImported()">delete projects without OD</button><button class="btn sm" onclick="fps.click()">Import Plant + SAP from Rental Database</button></div>
  <div class="note">${a.length} projects in the list</div>
- ${a.length?`<div class="prevTw" style="max-height:none"><table style="min-width:0"><tr><th>Project</th><th>OD</th><th>Plant</th><th>SAP</th><th></th></tr>${a.map(p=>`<tr><td><b>${E(p.name)}</b></td><td>${inp(p,'od')}</td><td>${inp(p,'plant')}</td><td>${inp(p,'sap')}</td><td><button class="btn sm ic dg" aria-label="delete" onclick="delProject(${Q(p.id)})">✕</button></td></tr>`).join('')}</table></div>`:''}`}
+ ${a.length?`<div class="prevTw" style="max-height:none"><table style="min-width:0"><tr><th>Project</th><th>OD</th><th>Plant</th><th>SAP</th><th></th></tr>${a.map(p=>`<tr><td><b>${E(p.name)}</b></td><td>${inp(p,'od')}</td><td>${inp(p,'plant')}</td><td>${inp(p,'sap')}</td><td style="white-space:nowrap"><button class="btn sm ic dg" title="remove from the list only" aria-label="delete" onclick="delProject(${Q(p.id)})">✕</button><button class="btn sm ic dg" title="delete the project with all its PR / PO data" aria-label="delete all data" onclick="purgeProject(${Q(p.id)})">🗑</button></td></tr>`).join('')}</table></div>`:''}`}
 function impVn(){const a=Object.values(VND),nS=a.reduce((z,v)=>z+(Array.isArray(v.stores)?v.stores.filter(Boolean).length:0),0);
  return`<div class="note">Paste from Excel with columns <b>V. No · Supplier name · stores (separate with ;) · phone · Email</b> (separated by Tab, one supplier per line) — existing rows are updated by  V. No. everything logged here appears in From / To in documents and the supplier field in Rental PO.</div>
  <textarea id="vnt" rows="4" style="width:100%" placeholder="2500000117&#9;Supplier name&#9;Cairo - 10th of Ramadan; Alex - Borg El Arab&#9;0100 000 0000&#9;mail@vendor.com"></textarea>
@@ -1194,7 +1198,7 @@ function drawQual(){const ix=idxDL(),td=today(),I=[],add=(s,t,ref,d,id)=>I.push(
   Object.keys(b).forEach(c=>{if(b[c]<0)add('a','return exceeds supplied',p.no,c+' · supplied '+N((ix.dv[p.no]||{})[c])+' − Return '+N((ix.rt[p.no]||{})[c])+' = excess '+N(-b[c])+' in the return',p.id)});
   if(p.date&&p.date>td)add('b','date PR in the future',p.no,D(p.date),p.id);
   const ls=linesByPR()[p.id]||[];if(!ls.length)add('b','PR without items',p.no,p.project||'',p.id);
-  else if(!p.closed&&p.date&&(Date.now()-new Date(p.date))>(+SET.tdDays||14)*864e5&&ls.some(l=>(l.src||'TBD')==='TBD'))add('c','items To decide open for more than 14 days',p.no,p.project||'',p.id)});
+  else if(!p.closed&&p.date&&(Date.now()-new Date(p.date))>(+SET.tdDays||15)*864e5&&ls.some(l=>(l.src||'TBD')==='TBD'))add('c','items To decide open for more than '+(+SET.tdDays||15)+' days',p.no,p.project||'',p.id)});
  const cnt={};Object.values(PRS).forEach(p=>cnt[p.no]=(cnt[p.no]||0)+1);Object.keys(cnt).forEach(k=>{if(cnt[k]>1)add('a','duplicate PR number',k,cnt[k]+' documents with the same number')});
  const miss={};Object.values(LN).forEach(l=>{if(inScope(l.project)&&!mdOf(l.code).id)miss[l.code]=(miss[l.code]||0)+1});Object.keys(miss).forEach(c=>add('b','code not in the  Master',c,miss[c]+' item PR — Price/the name may come out empty'));
  const missD={};Object.values(DL).forEach(l=>{if(!mdOf(l.code).id&&!miss[l.code])missD[l.code]=(missD[l.code]||0)+1});Object.keys(missD).forEach(c=>add('b','movement code not in the  Master',c,missD[c]+' movement lines'));
@@ -3362,10 +3366,10 @@ body.dense .dc b{font-size:20px}
 </style>
 <script>
 /* ===== Steel Formwork settings: defaults saved on this device + catalogue gap scan ===== */
-const DEF_SET={months:6,waste:5,tdDays:14,dense:false},SETKEY='hac_set_v1';
+const DEF_SET={months:6,waste:5,tdDays:15,dense:false},SETKEY='hac_set_v1';
 const SETL={months:'Default rental duration (months)',waste:'Waste %',tdDays:'item alert To decide (days)',dense:'Table density'};
 let SETOPEN=false;
-function loadSet(){try{const o=JSON.parse(localStorage.getItem(SETKEY)||'{}');return Object.assign({},DEF_SET,(o&&typeof o==='object')?o:{})}catch(e){return Object.assign({},DEF_SET)}}
+function loadSet(){try{const o=JSON.parse(localStorage.getItem(SETKEY)||'{}'),s=Object.assign({},DEF_SET,(o&&typeof o==='object')?o:{});if(+s.tdDays===14){s.tdDays=15;try{localStorage.setItem(SETKEY,JSON.stringify(s))}catch(e){}}return s}catch(e){return Object.assign({},DEF_SET)}}
 let SET=loadSet();
 function applySet(){document.body.classList.toggle('dense',!!SET.dense)}
 function saveSet(){try{localStorage.setItem(SETKEY,JSON.stringify(SET))}catch(e){}applySet()}
@@ -3417,10 +3421,11 @@ function codes(t){return String(t||'').split(/[\s,;\t]+/).map(function(s){return
 function pool(){
  var o={};
  Object.keys(LN||{}).forEach(function(k){
-  var l=LN[k],s=l.src||'TBD';if(s!=='Owned'&&s!=='Asset')return;
-  var q=+l.qty||0;if(!q)return;
-  var md=(MD||{})[l.code]||{};
-  var e=o[l.code]||(o[l.code]={code:l.code,sap:l.sap||md.sap||'',name:l.name||md.name||'',group:l.group||md.group||'',price:+l.price||+md.price||0,rent:+l.rent||+md.rent||0,own:0,asset:0,proj:{},prs:{},last:''});
+  var l=LN[k],q=+l.qty||0,md=(MD||{})[l.code]||{};
+  var e=o[l.code]||(o[l.code]={code:l.code,sap:l.sap||md.sap||'',name:l.name||md.name||'',group:l.group||md.group||'',price:+l.price||+md.price||0,rent:+l.rent||+md.rent||0,own:0,asset:0,req:0,proj:{},need:{},prs:{},last:''});
+  if(q){e.req+=q;var pn=l.project||'-';e.need[pn]=(e.need[pn]||0)+q}
+  var s=l.src||'TBD';if(s!=='Owned'&&s!=='Asset')return;
+  if(!q)return;
   if(s==='Asset')e.asset+=q;else e.own+=q;
   var p=l.project||'-';e.proj[p]=(e.proj[p]||0)+q;
   e.prs[l.prNo||l.pr||'-']=1;
@@ -3446,17 +3451,22 @@ function where(e){
   return '<span class="adv-pill">'+E(p)+' <b>'+N(e.proj[p])+'</b></span>';
  }).join(' ')+(Object.keys(e.proj).length>4?' <span class="adv-pill mu">+'+(Object.keys(e.proj).length-4)+'</span>':'');
 }
+function whereNeed(e){
+ return Object.keys(e.need).sort(function(a,b){return e.need[b]-e.need[a]}).slice(0,4).map(function(p){
+  return '<span class="adv-pill">'+E(p)+' <b>'+N(e.need[p])+'</b></span>';
+ }).join(' ')+(Object.keys(e.need).length>4?' <span class="adv-pill mu">+'+(Object.keys(e.need).length-4)+'</span>':'');
+}
 function body(){
- var r=results(),rows=r.rows,own=0,ast=0,val=0,prj={},idl=0;
- rows.forEach(function(e){own+=e.own;ast+=e.asset;val+=(e.own+e.asset)*e.price;idl+=idleOf(e.code);Object.keys(e.proj).forEach(function(p){prj[p]=1})});
+ var r=results(),rows=r.rows,own=0,ast=0,req=0,gap=0,short=0,val=0,prj={},idl=0;
+ rows.forEach(function(e){own+=e.own;ast+=e.asset;req+=e.req;var g=e.req-(e.own+e.asset);gap+=g;if(g>0)short++;val+=(e.own+e.asset)*e.price;idl+=idleOf(e.code);Object.keys(e.proj).forEach(function(p){prj[p]=1})});
  var k=function(l,v,c,s){return '<div class="k" style="--c:'+c+'"><label>'+l+'</label><div>'+v+'</div>'+(s?'<span class="sub">'+s+'</span>':'')+'</div>'};
- var tb=rows.length?'<div class="tw"><table><tr><th>Code</th><th>SAP</th><th>Description</th><th>Group</th><th class="n">Owned</th><th class="n">Assets</th><th class="n">Projects</th><th>Where (project &times; qty)</th><th class="n">Idle in store</th><th class="n">Value EGP</th><th class="n">Rent / mo</th><th>Last PR</th></tr>'+
+ var tb=rows.length?'<div class="tw"><table><tr><th>Code</th><th>SAP</th><th>Description</th><th>Group</th><th class="n">Required</th><th class="n">Owned</th><th class="n">Assets</th><th class="n">Gap</th><th class="n">Projects</th><th>Owned by project</th><th>Required by project</th><th class="n">Idle in store</th><th class="n">Value EGP</th><th class="n">Rent / mo</th><th>Last PR</th></tr>'+
   rows.slice(0,600).map(function(e){
    var enc=encodeURIComponent(e.code);
-   return '<tr class="cl" onclick="bulkOpen(decodeURIComponent(\''+enc+'\'))"><td><b>'+E(e.code)+'</b></td><td class="mu">'+E(e.sap||'-')+'</td><td>'+E(e.name||'-')+'</td><td class="mu">'+E(e.group||'-')+'</td><td class="n"><b style="color:var(--gr)">'+N(e.own)+'</b></td><td class="n">'+N(e.asset)+'</td><td class="n">'+Object.keys(e.proj).length+'</td><td>'+where(e)+'</td><td class="n">'+(idleOf(e.code)?'<b style="color:var(--ac)">'+N(idleOf(e.code))+'</b>':'-')+'</td><td class="n">'+(e.price?N((e.own+e.asset)*e.price):'-')+'</td><td class="n">'+(e.rent?N((e.own+e.asset)*e.rent):'-')+'</td><td class="mu">'+E(e.last?D(e.last):'-')+'</td></tr>';
-  }).join('')+'<tr class="t"><td colspan="4">Total ('+rows.length+' items)</td><td class="n">'+N(own)+'</td><td class="n">'+N(ast)+'</td><td class="n">'+Object.keys(prj).length+'</td><td></td><td class="n">'+N(idl)+'</td><td class="n">'+N(val)+'</td><td></td><td></td></tr></table></div>':'<div class="card sub">No owned item matches these codes. Owned lines are the PR lines whose source is Owned or Assets.</div>';
+   return '<tr class="cl" onclick="bulkOpen(decodeURIComponent(\''+enc+'\'))"><td><b>'+E(e.code)+'</b></td><td class="mu">'+E(e.sap||'-')+'</td><td>'+E(e.name||'-')+'</td><td class="mu">'+E(e.group||'-')+'</td><td class="n"><b>'+N(e.req)+'</b></td><td class="n"><b style="color:var(--gr)">'+N(e.own)+'</b></td><td class="n">'+N(e.asset)+'</td><td class="n" style="color:'+(e.req-(e.own+e.asset)>0?'var(--rd)':'var(--gr)')+'">'+N(e.req-(e.own+e.asset))+'</td><td class="n">'+Object.keys(e.proj).length+'</td><td>'+where(e)+'</td><td>'+whereNeed(e)+'</td><td class="n">'+(idleOf(e.code)?'<b style="color:var(--ac)">'+N(idleOf(e.code))+'</b>':'-')+'</td><td class="n">'+(e.price?N((e.own+e.asset)*e.price):'-')+'</td><td class="n">'+(e.rent?N((e.own+e.asset)*e.rent):'-')+'</td><td class="mu">'+E(e.last?D(e.last):'-')+'</td></tr>';
+  }).join('')+'<tr class="t"><td colspan="4">Total ('+rows.length+' items)</td><td class="n">'+N(req)+'</td><td class="n">'+N(own)+'</td><td class="n">'+N(ast)+'</td><td class="n">'+N(gap)+'</td><td class="n">'+Object.keys(prj).length+'</td><td></td><td></td><td class="n">'+N(idl)+'</td><td class="n">'+N(val)+'</td><td></td><td></td></tr></table></div>':'<div class="card sub">No item matches these codes. Each item shows the Required qty from the PRs next to the Owned supply, project by project, and the Gap where the projects are asking for more than what is owned.</div>';
  var ms=r.miss.length?'<div class="note" style="color:var(--rd)">Not found in owned stock: '+r.miss.slice(0,40).map(E).join(', ')+(r.miss.length>40?' +'+(r.miss.length-40):'')+'</div>':'';
- return '<div class="kp">'+k('Codes searched',String(codes(BQ).length||'all'),'var(--ac)','')+k('Items found',N(rows.length),'var(--gr)','')+k('Owned qty',N(own),'var(--gr)','')+k('Assets qty',N(ast),'var(--pu)','')+k('Projects',N(Object.keys(prj).length),'var(--bl)','')+k('Idle in store',N(idl),'var(--ac)','reuse first')+k('Owned value',N(val),'var(--mu)','EGP')+'</div>'+ms+tb;
+ return '<div class="kp">'+k('Codes searched',String(codes(BQ).length||'all'),'var(--ac)','')+k('Items found',N(rows.length),'var(--gr)','')+k('Required qty',N(req),'var(--ac)','from the PRs')+k('Owned qty',N(own),'var(--gr)','')+k('Assets qty',N(ast),'var(--pu)','')+k('Short (Required > Owned)',N(short),'var(--rd)','item')+k('Projects',N(Object.keys(prj).length),'var(--bl)','')+k('Idle in store',N(idl),'var(--ac)','reuse first')+k('Owned value',N(val),'var(--mu)','EGP')+'</div>'+ms+tb;
 }
 var encTxt=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
 window.bulkBody=body;
@@ -3466,11 +3476,11 @@ window.bulkOpen=function(c){try{var rs=Object.keys(LN).map(function(k){return LN
 window.bulkXlsx=function(){
  var rows=results().rows;if(!rows.length)return toast('Nothing to export');
  if(!window.XLSX)return toast('Excel library did not load — check the connection');
- var r=rows.map(function(e){return{Code:e.code,SAP:e.sap,Description:e.name,Group:e.group,'Owned qty':e.own,'Assets qty':e.asset,Projects:Object.keys(e.proj).length,Where:Object.keys(e.proj).sort(function(a,b){return e.proj[b]-e.proj[a]}).map(function(p){return p+' ('+e.proj[p]+')'}).join('; '),'Idle in store':idleOf(e.code),'Unit price EGP':e.price,'Value EGP':(e.own+e.asset)*e.price,'Rent / month':(e.own+e.asset)*e.rent,'Last PR':e.last||''}});
+ var r=rows.map(function(e){return{Code:e.code,SAP:e.sap,Description:e.name,Group:e.group,'Required qty':e.req,'Owned qty':e.own,'Assets qty':e.asset,'Gap (Required - Owned)':e.req-(e.own+e.asset),Projects:Object.keys(e.proj).length,'Owned by project':Object.keys(e.proj).sort(function(a,b){return e.proj[b]-e.proj[a]}).map(function(p){return p+' ('+e.proj[p]+')'}).join('; '),'Required by project':Object.keys(e.need).sort(function(a,b){return e.need[b]-e.need[a]}).map(function(p){return p+' ('+e.need[p]+')'}).join('; '),'Idle in store':idleOf(e.code),'Unit price EGP':e.price,'Value EGP':(e.own+e.asset)*e.price,'Rent / month':(e.own+e.asset)*e.rent,'Last PR':e.last||''}});
  var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(r),'Bulk Owned');XLSX.writeFile(wb,'SFD_Bulk_Owned_Search_'+new Date().toISOString().slice(0,10)+'.xlsx');
 };
 window.bulkPage=function(){
- return '<div class="bar"><h1>Bulk Owned Search<small>Paste a list of item codes (one per line, or separated by commas) and see where the owned quantity sits &mdash; project by project, with idle stock and value. Leave it empty to list every owned item.</small></h1><button class="sm" onclick="bulkXlsx()">&#8681; Excel</button><button class="sm" onclick="bulkAll()">Show all owned items</button></div>'+
+ return '<div class="bar"><h1>Bulk Owned Search<small>Paste a list of item codes (one per line, or separated by commas) and see where the owned quantity sits &mdash; project by project, with the Required qty from the PRs, the Gap (Required − Owned) so any increase in the projects is clear, idle stock and value. Leave it empty to list every owned item.</small></h1><button class="sm" onclick="bulkXlsx()">&#8681; Excel</button><button class="sm" onclick="bulkAll()">Show all items</button></div>'+
  '<div class="hd" style="margin-bottom:10px"><div style="flex:1"><label>Item codes</label><textarea id="bq" rows="3" placeholder="SF-1001&#10;SF-1002, SF-1003&#10;Steel prop" oninput="bulkSet(this.value)" style="width:100%;font-family:\'JetBrains Mono\',monospace">'+encTxt(BQ)+'</textarea></div></div>'+
  '<div id="bres">'+body()+'</div>';
 };
