@@ -678,6 +678,11 @@ all.forEach(l=>{const k=l.d.ref+'|'+l.code,cd=l.d.at?new Date(l.d.at).toISOStrin
 l.cov=c;l.st=c>=l.qty?'Delivered':PCL[l.d.ref]?'Closed':l.d.date<td?'Overdue':c>0?'Partial':'Upcoming'});return all}
 const inScope=p=>PSEL==='All'||p===PSEL;
 const projOf=d=>d.project||((Object.values(PRS).find(p=>p.no===d.ref))||{}).project||'';
+/* a PR is late once 15 days pass from its PR date and it still has items to supply */
+const LATE_DAYS=15;
+function latePRs(){const ix=idxDL(),td=today(),lim=new Date(Date.now()-LATE_DAYS*864e5).toISOString().slice(0,10);
+ return Object.values(PRS).filter(p=>inScope(p.project)&&!p.closed&&p.date&&p.date<=lim).map(p=>{const al=allocPR(p,ix),rq=al.reduce((a,l)=>a+l.qty,0),dl=al.reduce((a,l)=>a+l.dl,0);
+  return{p,days:Math.max(0,Math.floor((Date.parse(td)-Date.parse(p.date))/864e5)),rq,dl,left:Math.max(0,rq-dl)}}).filter(x=>x.left>0).sort((a,b)=>b.days-a.days)}
 
 /* ===== Stages: derived from the real PR status ===== */
 const STAGES=[
@@ -763,12 +768,11 @@ async function delPR(id){const p=PRS[id];if(!p)return;const ls=Object.values(LN)
 /* ===== View ===== */
 function metrics(){const ix=idxDL(),prs=Object.values(PRS).filter(p=>inScope(p.project)),lines=Object.values(LN).filter(l=>inScope(l.project));
  const idl=idleRows(),mv=Object.values(DL).filter(l=>{const d=DOC[l.doc];return d&&d.type&&d.type!=='plan'}),pl=Object.values(DL).filter(l=>(DOC[l.doc]||{}).type==='plan');
- const od=planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d)));
  return[['Master Data',Object.keys(MD).length,'items','#f0a500'],['PRs',prs.length,'fs_pr','#58a6ff'],
   ['To Decide',lines.filter(l=>(l.src||'TBD')==='TBD').length,'lines','#7d8590'],
   ['Owned',lines.filter(l=>l.src==='Owned').length,'lines','#3fb950'],['Rental',lines.filter(l=>l.src==='Rental').length,'lines','#58a6ff'],
   ['Assets',lines.filter(l=>l.src==='Asset').length,'lines','#bc8cff'],['Idle Balance',idl.length,'closed PR items','#f0a500'],
-  ['Movements',mv.length,'doc lines','#3fb950'],['Plan',pl.length,'plan lines','#bc8cff'],['Overdue',od.length,'late plans','#f85149']]}
+  ['Movements',mv.length,'doc lines','#3fb950'],['Plan',pl.length,'plan lines','#bc8cff'],['Late',latePRs().length,'PRs past '+LATE_DAYS+' days','#f85149']]}
 
 /* ===== the cards above = drop-down ===== */
 let KPO=null,KPR=[];const KPS={'To Decide':'TBD','Owned':'Owned','Rental':'Rental','Assets':'Asset'};
@@ -779,6 +783,7 @@ function kpData(i){const t=metrics()[i][0],ix=idxDL(),cmp=(a,b)=>String(a).local
  if(t==='Idle Balance')return{t,h:['PR','Item','Balance','Project'],r:idleRows().map(r=>({c:[r.pr,r.code,N(r.bal),r.project],a:'open:'+r.pid}))};
  if(t==='Movements')return{t,h:['Doc','Type','PR','Item','Qty'],r:Object.values(DL).map(l=>({l,d:DOC[l.doc]||{}})).filter(x=>x.d.type&&x.d.type!=='plan').sort((a,b)=>cmp(b.d.date,a.d.date)).map(x=>({c:[x.d.no,TY[x.d.type],x.d.ref||'-',x.l.code,N(x.l.qty)],a:'mode:mv'}))};
  if(t==='Plan')return{t,h:['Plan','PR','Item','Qty'],r:Object.values(DL).map(l=>({l,d:DOC[l.doc]||{}})).filter(x=>x.d.type==='plan').map(x=>({c:[x.d.no,x.d.ref||'-',x.l.code,N(x.l.qty)],a:(Object.values(PRS).find(p=>p.no===x.d.ref)||{}).id?'open:'+Object.values(PRS).find(p=>p.no===x.d.ref).id:''}))};
+ if(t==='Late'){const L=latePRs();return{t,h:['PR','Project','Days','Remaining'],r:L.map(x=>({c:[x.p.no,x.p.project||'-',N(x.days),N(x.left)],a:'open:'+x.p.id}))}};
  if(t==='Overdue')return{t,h:['PR','Item','Missing','Due'],r:planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d))).map(l=>{const pr=Object.values(PRS).find(p=>p.no===l.d.ref);return{c:[l.d.ref,l.code,N(l.qty-l.cov),D(l.d.date)],a:pr?'open:'+pr.id:''}})};
  return{t,h:[],r:[]}}
 function kpBox(){let b=$('kpdd');if(!b){b=document.createElement('div');b.id='kpdd';document.body.appendChild(b)}return b}
@@ -983,7 +988,7 @@ function dashData(){const ix=idxDL(),prs=Object.values(PRS).filter(p=>inScope(p.
  const idl=idleRows().filter(r=>inScope(r.project));
  return{prs,rq,dl,rt,on,leftOpen,valBuy,valTbd,valRentMo,valRentTot,wt,idl,
   idleQ:idl.reduce((a,r)=>a+r.bal,0),idleV:idl.reduce((a,r)=>a+r.bal*r.price,0),
-  od:planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d))),byItem,byProj,byMonth,bySrc}}
+  od:planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d))),late:latePRs(),byItem,byProj,byMonth,bySrc}}
 function fmtM(v){v=+v||0;if(Math.abs(v)>=1e6)return(v/1e6).toFixed(2)+'M';if(Math.abs(v)>=1e3)return(v/1e3).toFixed(1)+'K';return N(v)}
 function donut(parts,size){size=size||150;const tot=parts.reduce((a,p)=>a+p.v,0)||1;let acc=0;const R=size/2-10,C=2*Math.PI*R;
  const segs=parts.map(p=>{const f=p.v/tot,s=`<circle r="${R}" cx="${size/2}" cy="${size/2}" fill="none" stroke="${p.c}" stroke-width="17" stroke-dasharray="${(f*C).toFixed(2)} ${C.toFixed(2)}" stroke-dashoffset="${(-acc*C).toFixed(2)}" transform="rotate(-90 ${size/2} ${size/2})"/>`;acc+=f;return s}).join('');
@@ -1003,7 +1008,7 @@ function drawDashRaw(){const d=dashData(),pc=v=>d.rq?Math.round(v/d.rq*100):0;
  ['purchase value',d.valBuy,'EGP · owned/Assets'+(d.valTbd?' · pending '+fmtM(d.valTbd):''),'#3fb950',"expExcel()"],
  ['Rent/month',d.valRentMo,'EGP · Rental only','#58a6ff',"ask('what is the rental value?')"],
  ['weight tons',d.wt,'from the catalogue','#bc8cff',"expExcel()"],
- ['late',d.od.length,'Overdue','#f85149',"ask('What is late?')"]];
+ ['late',d.late.length,'PR past '+LATE_DAYS+' days','#f85149',"ask('What is late?')"]];
  const items=Object.values(d.byItem).sort((a,b)=>b.rq-a.rq);
  const fi=DASHF?items.filter(x=>norm(x.code+' '+x.name).includes(norm(DASHF))):items;
  const projs=Object.values(d.byProj).sort((a,b)=>b.rq-a.rq);
@@ -1240,7 +1245,7 @@ let RFOPEN=false;
 function toggleRaf(force){RFOPEN=typeof force==='boolean'?force:!RFOPEN;
  $('rfPanel').classList.toggle('open',RFOPEN);$('fab').classList.toggle('on',RFOPEN);
  if(RFOPEN){if(!CHAT.length){if(!loadChat())greet()}$('fabBadge').classList.remove('show');setTimeout(()=>{const a=$('ask');if(a)a.focus()},260);renderChat()}}
-function updateBadge(){const od=planRows().filter(l=>l.st==='Overdue'&&inScope(projOf(l.d))).length;
+function updateBadge(){const od=latePRs().length;
  const b=$('fabBadge');if(!b)return;if(od>0&&!RFOPEN){b.textContent=od;b.classList.add('show')}else b.classList.remove('show')}
 function userName(){const em=(au.currentUser||{}).email||'';if(!em)return'there';
  let vn='';try{vn=sessionStorage.getItem('viewer_name')||''}catch(e){}
@@ -1559,11 +1564,10 @@ H.idle=q=>{const it=findItem(q),idl=idleRows();
  const a=Object.values(by).sort((x,y)=>y.v-x.v);remember({pr:idl[0].pid,prov:{pr:idl[0].pid}});
  return{lead:'total idle: <b>'+N(idl.reduce((a,r)=>a+r.bal,0))+'</b> unit',
  body:`<table class="at"><tr><th>Item</th><th class="n">quantity</th><th class="n">value</th></tr>${a.slice(0,8).map(x=>`<tr><td>${E(x.n)}</td><td class="n">${N(x.q)}</td><td class="n">${N(x.v)}</td></tr>`).join('')}</table><div class="note">idle value ${N(a.reduce((s,x)=>s+x.v,0))} EGP — capital standing idle.</div>`,src:'live',acts:[{t:'Open balances',a:'mode:bal'}]}};
-H.overdue=()=>{const pl=planRows().filter(l=>inScope(projOf(l.d))),od=pl.filter(l=>l.st==='Overdue');
- if(!pl.length)return{lead:'no delivery plans saved',body:'plans come from Delivery Plan.',src:'live'};
- return{lead:'plans: <b>'+pl.length+'</b> · late: <b style="color:var(--rd)">'+od.length+'</b>',
- body:`<div class="astat"><div><b>${pl.filter(l=>l.st==='Delivered').length}</b><span>done</span></div><div><b>${pl.filter(l=>l.st==='Partial').length}</b><span>partial</span></div><div><b style="color:var(--rd)">${od.length}</b><span>late</span></div><div><b>${pl.filter(l=>l.st==='Upcoming').length}</b><span>upcoming</span></div></div>
- ${od.length?`<table class="at"><tr><th>Date</th><th>PR</th><th>Item</th><th class="n">missing</th></tr>${od.slice(0,8).map(l=>`<tr><td>${D(l.d.date)}</td><td>${E(l.d.ref)}</td><td>${E(l.code)}</td><td class="n" style="color:var(--rd)">${N(l.qty-l.cov)}</td></tr>`).join('')}</table>`:'<div class="note gr">nothing late ✓</div>'}`,src:'live'}};
+H.overdue=()=>{const L=latePRs();
+ if(!L.length)return{lead:'no PR is late — nothing past <b>'+LATE_DAYS+'</b> days from its PR date still open',body:'<div class="note gr">no late PR ✓</div>',src:'live'};
+ return{lead:'late PRs: <b style="color:var(--rd)">'+L.length+'</b> · past '+LATE_DAYS+' days from the PR date with items not supplied',
+ body:`<table class="at"><tr><th>PR</th><th>Project</th><th class="n">days</th><th class="n">still to supply</th><th class="n">requested</th></tr>${L.slice(0,10).map(x=>`<tr class="cl" onclick="openPR(${Q(x.p.id)})"><td><b>${E(x.p.no)}</b></td><td>${E(x.p.project||'-')}</td><td class="n">${N(x.days)}</td><td class="n" style="color:var(--rd)">${N(x.left)}</td><td class="n">${N(x.rq)}</td></tr>`).join('')}</table>`,src:'live'}};
 H.count=q=>{const pr=findPR(q);if(pr)return prCard(pr);
  const it=findItem(q),pj=findProj(q);let ln=scopeLines();
  if(it)ln=ln.filter(l=>l.code===it.code);if(pj)ln=ln.filter(l=>l.project===pj);
@@ -1743,7 +1747,7 @@ function renderCtx(){const el=$('ctx');if(!el)return;const t=metrics();
  if(CTXM.item)chips.push(CTXM.item);
  if(CTXM.proj)chips.push(CTXM.proj);
  if(PENDING)chips.push('⏳ action awaiting confirmation');
- el.innerHTML=`<span>PRs <b>${t[1][1]}</b></span><span>items <b>${Object.keys(LN).length}</b></span><span>idle <b>${t[6][1]}</b></span><span>Overdue <b>${t[9][1]}</b></span>`+
+ el.innerHTML=`<span>PRs <b>${t[1][1]}</b></span><span>items <b>${Object.keys(LN).length}</b></span><span>idle <b>${t[6][1]}</b></span><span>Late <b>${t[9][1]}</b></span>`+
   (chips.length?`<span class="mem">remember: ${chips.map(E).join(' · ')} <button class="clr" data-a="clearctx" title="forget context">✕</button></span>`:'')}
 function renderSugg(){const el=$('sugg');if(!el)return;let p=[];
  if(PENDING)p=['confirm','cancel'];
