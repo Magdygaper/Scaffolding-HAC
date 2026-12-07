@@ -544,7 +544,7 @@ tr.t td.n{font-weight:700}
 
 <header class="top">
   <div class="mark"><b>HAC</b></div>
-  <div class="bt"><b>HAC <i>SFD AI</i></b><small>STEEL FORMWORK · WORKFLOW &amp; AGENT</small> <small style="color:var(--ac);font-weight:700">v19 · 5 Dec</small></div>
+  <div class="bt"><b>HAC <i>SFD AI</i></b><small>STEEL FORMWORK · WORKFLOW &amp; AGENT</small> <small style="color:var(--ac);font-weight:700">v20 · 7 Dec</small></div>
   <div class="seg" id="modes">
     <button class="on" data-m="dash">Dashboard</button><button data-m="board">Workflow</button><button data-m="bal">Balances</button><button data-m="reg">PR Register</button><button data-m="mv">Movements</button><button data-m="ven">Suppliers</button><button data-m="save">Saving</button><button data-m="qual">Data Quality</button><button data-m="audit">Log</button>
   </div>
@@ -654,11 +654,11 @@ const canWrite=()=>ISADMIN,canCreatePR=()=>ISADMIN||!!MYPROJ;
 const clOf=(p,s,ph)=>p.cl?!!p.cl[s+'_'+ph]:(p.lc?false:!!p.closed);
 const lcl=(p,l,ph)=>clOf(p,l.src||'TBD',ph)||!!(ph==='D'?l.clD:l.clR);
 function syncClosed(){const by=linesByPR();
- Object.values(PRS).forEach(p=>{const ls=by[p.id]||[];if(!ls.length||(!p.cl&&!ls.some(l=>l.clD||l.clR)))return;p.closed=ls.every(l=>lcl(p,l,'D')&&lcl(p,l,'R'))})}
+ Object.values(PRS).forEach(p=>{const ls=by[p.id]||[];if(!ls.length||(!p.cl&&!ls.some(l=>l.clD)))return;p.closed=ls.every(l=>lcl(p,l,'D'))})}
 /* close / open the items themselves: clD / clR on every fs_line — and the PR closes automatically when all its items close */
 async function commitLineCl(p,ch,label){const ls=Object.values(LN).filter(l=>l.pr===p.id).map(l=>ch[l.id]?{...l,...ch[l.id]}:l);
  const ops=Object.keys(ch).map(id=>{const{id:_x,...o}=LN[id];return['s','fs_line',id,{...o,...ch[id]}]});
- const nc=ls.length>0&&ls.every(l=>lcl(p,l,'D')&&lcl(p,l,'R'));
+ const nc=ls.length>0&&ls.every(l=>lcl(p,l,'D'));
  if(nc!==!!p.closed||!p.lc){const{id:_y,...po}=p;ops.push(['s','fs_pr',p.id,{...po,lc:true,closed:nc,closedAt:nc?(p.closedAt||Date.now()):null}])}
  if(await batch(ops,label))renderDr()}
 function setLineCl(lid,ph,v){const l=LN[lid],p=l&&PRS[l.pr];if(!p)return;commitLineCl(p,{[lid]:{[ph==='D'?'clD':'clR']:v}},'Item '+l.code+' · '+(ph==='D'?'Del':'Ret')+(v?' closed':' opened'))}
@@ -2876,13 +2876,13 @@ let IDM=null,IDK='';
 function idleMapV(){const k=Object.keys(PRS).length+':'+Object.keys(DL).length+':'+Object.values(PRS).filter(p=>p.closed).length;if(IDM&&k===IDK)return IDM;IDK=k;IDM={};Object.values(PRS).filter(p=>p.closed).forEach(p=>{const b=balOf(p.no);Object.keys(b).forEach(c=>{if(b[c]>0){const e=IDM[c]=IDM[c]||{t:0,by:{}};e.t+=b[c];const j=p.project||'-';e.by[j]=(e.by[j]||0)+b[c]}})});return IDM}
 const idleTip=c=>{const e=c&&idleMapV()[c];return e?`<div style="color:var(--gr);font-size:11px">Idle on other sites: <b>${N(e.t)}</b> &middot; ${Object.entries(e.by).sort((a,b)=>b[1]-a[1]).slice(0,2).map(x=>E(x[0])+' '+N(x[1])).join(', ')}</div>`:''};
 function suggestSrc(){let n=0,idle=0;CF.lines.forEach(l=>{if(!l.code||(l.src&&l.src!=='TBD'))return;const m=MD[l.code]||{},e=idleMapV()[l.code];if(e&&e.t>=(+l.qty||0)&&m.src!=='Asset'){l.src='Owned';idle++}else l.src=m.src||'TBD';n++});lines();toast(n?n+' line(s) suggested ('+idle+' covered by idle balance, the rest by the Master Data default source). Review each one before saving.':'No "To decide" lines to suggest for')}
-function poRows(){const has=new Set(Object.values(LN).filter(l=>l.src==='Rental').map(l=>l.prNo));return Object.values(DL).map(l=>({l,d:DOC[l.doc]||{}})).filter(x=>x.d.type==='po'&&!has.has(x.d.ref)).map(({l,d})=>{const p=PJ[pid(projOf(d)||'')]||{};return{id:l.id,pr:'',prNo:d.ref||('PO '+d.no),date:d.date,project:projOf(d),od:p.od||'',plant:p.plant||'',pcode:p.pcode||'',psap:p.sap||'',group:'PO '+d.no+(d.vendor?' · '+d.vendor:''),sr:l.sr,code:l.code,sap:l.sap,name:l.name,src:'Rental',qty:l.qty,weight:l.weight,price:l.price,rent:(MD[l.code]||{}).rent||0}})}
+function poRows(){const has=new Set(Object.values(LN).filter(l=>l.src==='Rental').map(l=>l.prNo));return Object.values(DL).map(l=>({l,d:DOC[l.doc]||{}})).filter(x=>x.d.type==='po'&&!has.has(x.d.ref)).map(({l,d})=>{const p=PJ[pid(projOf(d)||'')]||{};return{id:l.id,pr:'',prNo:d.ref||('PO '+d.no),date:d.date,project:projOf(d),od:p.od||'',plant:p.plant||'',pcode:p.pcode||'',psap:p.sap||'',vendor:d.vendor||'',po:d.no,group:'PO '+d.no+(d.vendor?' · '+d.vendor:''),sr:l.sr,code:l.code,sap:l.sap,name:l.name,src:'Rental',qty:l.qty,weight:l.weight,price:l.price,rent:(MD[l.code]||{}).rent||0}})}
 function sheet(s){const all=Object.values(LN).filter(l=>l.src===s).concat(s==='Rental'?poRows():[]),pj=['All',...new Set(all.map(l=>l.project).filter(Boolean).filter(x=>!ODSEL||odOfProj(x)===ODSEL))],q=QS.toLowerCase();
  const sf=l=>{if(SS==='All')return true;const p=PRS[l.pr];if(!p)return false;const d=clOf(p,l.src||'TBD','D'),r=clOf(p,l.src||'TBD','R');return SS==='Closed'?(d&&r):SS==='Delivery open'?!d:!r},rows=all.filter(l=>(inSc(l.project))&&(!q||(l.prNo+l.code+l.name+l.sap).toLowerCase().includes(q))&&sf(l)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||a.prNo.localeCompare(b.prNo)||a.sr-b.sr);
  const q1=rows.reduce((a,l)=>a+l.qty,0),w=rows.reduce((a,l)=>a+l.qty*l.weight,0),v=rows.reduce((a,l)=>a+l.qty*l.price,0),h=rows.reduce((a,l)=>a+l.qty*l.rent,0);window.__rows=rows;
  return`<div class="bar"><h1>${SL[s]} sheet<small>${s==='TBD'?'Lines whose source is not decided yet &mdash; open the PR and choose Owned / Rental / Assets for each line':'Live &mdash; every PR line with source "'+SL[s]+'" appears here the moment it is saved'}</small></h1><button class="sm" onclick="xp('${s}')">Export Excel</button></div>
  <div class="kp"><div class="k"><label>Lines</label><div>${rows.length}</div></div><div class="k" style="--c:var(--bl)"><label>Total qty</label><div>${N(q1)}</div></div><div class="k" style="--c:var(--gr)"><label>Weight (ton)</label><div>${N1(w/1000)}</div></div><div class="k" style="--c:var(--pu)"><label>Purchase value</label><div>${(v/1e6).toFixed(2)}M</div></div><div class="k" style="--c:var(--rd)"><label>Rent / month</label><div>${N(h)}</div></div></div>
- <div class="tools"><select onchange="PSEL=this.value;draw()">${pj.map(p=>`<option ${p===PSEL?'selected':''}>${E(p)}</option>`).join('')}</select><div class="chips">${['All','Delivery open','Return open','Closed'].map(x=>`<button class="${x===SS?'on':''}" onclick="SS='${x}';draw()">${x}</button>`).join('')}</div><input placeholder="Search PR / code / item..." value="${E(QS)}" oninput="QS=this.value;clearTimeout(window.__t);window.__t=setTimeout(()=>{draw();const i=document.querySelector('.tools input');i.focus();i.setSelectionRange(99,99)},250)"></div>
+ <div class="tools"><select onchange="PSEL=this.value;draw()">${pj.map(p=>`<option value="${E(p)}" ${p===PSEL?'selected':''}>${E(p)}${p!=='All'&&odOfProj(p)?' \u2014 '+E(odOfProj(p)):''}</option>`).join('')}</select><div class="chips">${['All','Delivery open','Return open','Closed'].map(x=>`<button class="${x===SS?'on':''}" onclick="SS='${x}';draw()">${x}</button>`).join('')}</div><input placeholder="Search PR / code / item..." value="${E(QS)}" oninput="QS=this.value;clearTimeout(window.__t);window.__t=setTimeout(()=>{draw();const i=document.querySelector('.tools input');i.focus();i.setSelectionRange(99,99)},250)"></div>
  <div class="tw"><table><tr><th>PR No</th><th>Date</th><th>Project</th><th>OD</th><th>Plant</th><th>Project SAP</th><th>Group</th><th>SR</th><th>Code</th><th>SAP</th><th>Description</th><th class="n">Qty</th><th class="n">Weight kg</th><th class="n">Value EGP</th><th>D / R</th></tr>`+
  rows.slice(0,600).map(l=>`<tr><td><b class="${l.pr?'lk':''}" ${l.pr?`onclick="openPR('${QQ(l.pr)}')"`:''}>${E(l.prNo)}</b></td><td>${D(l.date)}</td><td>${E(l.project)}</td><td class="mu">${E(l.od)}</td><td class="mu">${E(l.plant)}</td><td class="mu">${E(l.psap)}</td><td class="mu">${E(l.group)}</td><td class="mu">${l.sr}</td><td>${E(l.code)}</td><td class="mu">${E(l.sap)}</td><td>${E(l.name)}</td><td class="n"><b>${N(l.qty)}</b></td><td class="n">${l.weight?N1(l.qty*l.weight):'-'}</td><td class="n">${l.price?N(l.qty*l.price):'-'}</td><td>${PRS[l.pr]?segs(PRS[l.pr],l.src||'TBD'):'-'}</td></tr>`).join('')+`<tr class="t"><td colspan="11">Total (${rows.length} lines)</td><td class="n">${N(q1)}</td><td class="n">${N1(w)}</td><td class="n">${N(v)}</td><td></td></tr></table></div>`}
 function xp(s){const r=window.__rows.map(l=>({'PR No':l.prNo,Date:l.date,Project:l.project,OD:l.od,Plant:l.plant,'Project SAP':l.psap,Group:l.group,SR:l.sr,'Item Code':l.code,'SAP Code':l.sap,Description:l.name,Qty:l.qty,'Weight kg':l.qty*l.weight,'Purchase Value':l.qty*l.price,'Rent / Month':l.qty*l.rent,Delivery:PRS[l.pr]?(clOf(PRS[l.pr],l.src||'TBD','D')?'Closed':'Active'):'',Return:PRS[l.pr]?(clOf(PRS[l.pr],l.src||'TBD','R')?'Closed':'Active'):''})),wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(r),SL[s]);XLSX.writeFile(wb,`Formwork_${SL[s]}_${new Date().toISOString().slice(0,10)}.xlsx`)}
@@ -2939,16 +2939,16 @@ function execPdf(kind){const d=execData(),rows=d.byPj;if(!rows.length)return toa
 /* ================= Advanced source dashboards: Owned / Rental / Assets (same idea as the portal's Master Owned dashboard, on scaffolding + PR data) ================= */
 (function(){'use strict';
 const SRCS=['Owned','Rental','Asset'],COL={Owned:'#3fb950',Rental:'#58a6ff',Asset:'#bc8cff',TBD:'#7d8590'},PAL=['#f0a500','#58a6ff','#3fb950','#bc8cff','#f85149','#ffa657','#39c5cf','#db61a2','#7d8590'];
-const fresh=()=>({item:null,proj:null,grp:null,od:null,mon:null,q:'',tab:'items',met:'q',sort:null});let A=fresh();const CH={};
+const fresh=()=>({item:null,proj:null,grp:null,od:null,mon:null,vendor:null,po:null,q:'',tab:'items',met:'q',sort:null});let A=fresh();const CH={};
 const MET={q:['Quantity','pcs'],v:['Purchase value','EGP'],r:['Rent / month','EGP']};
 const ab=v=>{v=+v||0;const a=Math.abs(v);return a>=1e6?(v/1e6).toFixed(2)+'M':a>=1e4?(v/1e3).toFixed(1)+'K':N(v)};
 const ik=l=>l.code||l.name||'-',mk=l=>(l.date||'').slice(0,7)||'-',mof=l=>{const p=PRS[l.pr];return +(l.mo||(p&&p.months))||1},enc=encodeURIComponent,dec=decodeURIComponent;
 const sfOk=l=>{if(SS==='All')return true;const p=PRS[l.pr];if(!p)return false;const d=clOf(p,l.src||'TBD','D'),r=clOf(p,l.src||'TBD','R');return SS==='Closed'?(d&&r):SS==='Delivery open'?!d:!r};
 const rowsOf=s=>Object.values(LN).filter(l=>l.src===s).concat(s==='Rental'?poRows():[]).filter(l=>(+l.qty||0)>0&&(inSc(l.project))&&sfOk(l));
-const DIM={item:ik,proj:l=>l.project||'-',grp:l=>l.group||'-',od:l=>l.od||'-',mon:mk};
+const DIM={item:ik,proj:l=>l.project||'-',grp:l=>l.group||'-',od:l=>l.od||'-',mon:mk,vendor:l=>l.vendor||'-',po:l=>l.po||l.prNo||'-'};
 const base=(s,skip)=>rowsOf(s).filter(l=>Object.keys(DIM).every(d=>d===skip||A[d]==null||DIM[d](l)===A[d]));
-function agg(rows,kf){const o={};rows.forEach(l=>{const k=kf(l),q=+l.qty||0,x=o[k]||(o[k]={k,name:l.name||'',code:l.code||'',grp:l.group||'',od:l.od||'',q:0,v:0,r:0,rt:0,w:0,n:0,prs:new Set(),pj:new Set(),it:new Set(),pq:{},iq:{}});x.q+=q;x.pq[l.project||'-']=(x.pq[l.project||'-']||0)+q;x.iq[l.name||l.code||'-']=(x.iq[l.name||l.code||'-']||0)+q;x.v+=q*(+l.price||0);const r=q*(+l.rent||0);x.r+=r;x.rt+=r*mof(l);x.w+=q*(+l.weight||0);x.n++;x.prs.add(l.prNo||l.pr||'-');x.pj.add(l.project||'-');x.it.add(ik(l))});return Object.values(o)}
-const tot=rows=>agg(rows,()=>'all')[0]||{q:0,v:0,r:0,rt:0,w:0,n:0,prs:new Set(),pj:new Set(),it:new Set()};
+function agg(rows,kf){const o={};rows.forEach(l=>{const k=kf(l),q=+l.qty||0,x=o[k]||(o[k]={k,name:l.name||'',code:l.code||'',grp:l.group||'',od:l.od||'',q:0,v:0,r:0,rt:0,w:0,n:0,po:new Set(),prs:new Set(),pj:new Set(),it:new Set(),pq:{},iq:{}});x.q+=q;x.pq[l.project||'-']=(x.pq[l.project||'-']||0)+q;x.po.add(l.po||l.prNo||'-');x.iq[l.name||l.code||'-']=(x.iq[l.name||l.code||'-']||0)+q;x.v+=q*(+l.price||0);const r=q*(+l.rent||0);x.r+=r;x.rt+=r*mof(l);x.w+=q*(+l.weight||0);x.n++;x.prs.add(l.prNo||l.pr||'-');x.pj.add(l.project||'-');x.it.add(ik(l))});return Object.values(o)}
+const tot=rows=>agg(rows,()=>'all')[0]||{q:0,v:0,r:0,rt:0,w:0,n:0,po:new Set(),prs:new Set(),pj:new Set(),it:new Set()};
 const srt=(a,k)=>a.slice().sort((x,y)=>(y[k]-x[k])||String(x.k).localeCompare(String(y.k)));
 const lbl=x=>x.name||x.code||x.k;
 const top=(m,n)=>Object.entries(m).sort((a,b)=>b[1]-a[1]).slice(0,n||999),txt=m=>top(m).map(e=>e[0]+' ('+N(e[1])+')').join(', '),chips=(m,n)=>{const a=top(m),h=a.slice(0,n).map(e=>`<span class="adv-pill">${E(e[0])} <b>${N(e[1])}</b></span>`).join('');return h+(a.length>n?`<span class="adv-pill mu" title="${E(a.slice(n).map(e=>e[0]+' ('+N(e[1])+')').join(', '))}">+${a.length-n} more</span>`:'')};
@@ -2958,7 +2958,8 @@ const TABS={
  projects:{n:'Projects',kf:DIM.proj,on:'advProj',cols:[['Project',x=>x.k,'t'],['Director',x=>x.od,'t'],['Items',x=>x.it.size,'i'],['Top items (qty)',x=>txt(Object.fromEntries(top(x.iq,5))),'t',0,x=>chips(x.iq,3)],['PRs',x=>x.prs.size,'i'],['Qty',x=>x.q,'i',1],['Weight (t)',x=>x.w/1000,'d',1],['Value EGP',x=>x.v,'m',1],['Rent / month',x=>x.r,'m',1]]},
  ods:{n:'Directors',kf:DIM.od,on:'advSetRow',dim:'od',cols:[['Director',x=>x.k,'t'],['Projects',x=>x.pj.size,'i'],['Items',x=>x.it.size,'i'],['Qty',x=>x.q,'i',1],['Value EGP',x=>x.v,'m',1],['Rent / month',x=>x.r,'m',1]]},
  groups:{n:'Groups',kf:DIM.grp,on:'advSetRow',dim:'grp',cols:[['Group',x=>x.k,'t'],['Items',x=>x.it.size,'i'],['Projects',x=>x.pj.size,'i'],['Qty',x=>x.q,'i',1],['Value EGP',x=>x.v,'m',1],['Rent / month',x=>x.r,'m',1]]},
- months:{n:'Months',kf:DIM.mon,on:'advSetRow',dim:'mon',cols:[['Month',x=>x.k,'t'],['PRs',x=>x.prs.size,'i'],['Items',x=>x.it.size,'i'],['Qty',x=>x.q,'i',1],['Value EGP',x=>x.v,'m',1],['Rent / month',x=>x.r,'m',1]]}};
+ months:{n:'Months',kf:DIM.mon,on:'advSetRow',dim:'mon',cols:[['Month',x=>x.k,'t'],['PRs',x=>x.prs.size,'i'],['Items',x=>x.it.size,'i'],['Qty',x=>x.q,'i',1],['Value EGP',x=>x.v,'m',1],['Rent / month',x=>x.r,'m',1]]},
+ vendors:{n:'Vendors',kf:DIM.vendor,on:'advVendor',dim:'vendor',cols:[['Vendor',x=>x.k,'t'],['POs',x=>x.po.size,'i'],['Projects',x=>x.pj.size,'i'],['Items',x=>x.it.size,'i'],['Qty',x=>x.q,'i',1],['Value EGP',x=>x.v,'m',1],['Rent / month',x=>x.r,'m',1]]}};
 const fmt=(v,t)=>t==='t'?E(v):t==='i'?N(v):t==='d'?N1(v):N(v);
 function tabRows(s,t){const d=TABS[t],q=A.q.toLowerCase();let a=agg(base(s),d.kf);if(q)a=a.filter(x=>(x.k+x.name+x.code+x.od+x.grp+Object.keys(x.pq).join(' ')+Object.keys(x.iq).join(' ')).toLowerCase().includes(q));
  const so=A.sort&&A.sort.t===t?A.sort:null;if(so){const g=d.cols[so.i][1];a.sort((x,y)=>{const p=g(x),r=g(y);return (typeof p==='number'?p-r:String(p).localeCompare(String(r)))*so.d})}else a=srt(a,A.met);return a}
@@ -2971,11 +2972,12 @@ function linesHtml(s){const rows=base(s).filter(l=>!A.q||(l.prNo+l.code+l.name+l
  return`<div class="tw"><table><tr><th>PR No</th><th>Date</th><th>Project</th><th>OD</th><th>Group</th><th>Code</th><th>Description</th><th class="n">Qty</th><th class="n">Weight kg</th><th class="n">Value EGP</th><th class="n">Rent / mo</th><th>D / R</th></tr>${rows.slice(0,600).map(l=>`<tr><td><b class="${l.pr?'lk':''}" ${l.pr?`onclick="openPR('${QQ(l.pr)}')"`:''}>${E(l.prNo)}</b></td><td>${D(l.date)}</td><td>${E(l.project)}</td><td class="mu">${E(l.od)}</td><td class="mu">${E(l.group)}</td><td>${E(l.code)}</td><td>${E(l.name)}</td><td class="n"><b>${N(l.qty)}</b></td><td class="n">${l.weight?N1(l.qty*l.weight):'-'}</td><td class="n">${l.price?N(l.qty*l.price):'-'}</td><td class="n">${l.rent?N(l.qty*l.rent):'-'}</td><td>${PRS[l.pr]?segs(PRS[l.pr],l.src||'TBD'):'-'}</td></tr>`).join('')}<tr class="t"><td colspan="7">Total (${rows.length} lines)</td><td class="n">${N(rows.reduce((z,l)=>z+l.qty,0))}</td><td class="n">${N1(rows.reduce((z,l)=>z+l.qty*l.weight,0))}</td><td class="n">${N(rows.reduce((z,l)=>z+l.qty*l.price,0))}</td><td class="n">${N(rows.reduce((z,l)=>z+l.qty*l.rent,0))}</td><td></td></tr></table></div>`}
 /* ---- page ---- */
 function advPage(s){const rows=base(s),T=tot(rows),k=(lb,v,c,sub,on)=>`<div class="k" style="--c:${c};cursor:pointer" onclick="${on}"><label>${lb}</label><div>${v}</div>${sub?`<span class="sub">${sub}</span>`:''}</div>`,pj=['All',...new Set(rowsOf(s).map(l=>l.project).filter(Boolean).filter(x=>!ODSEL||odOfProj(x)===ODSEL))].sort();
- const nm=A.item!=null?((rowsOf(s).find(l=>ik(l)===A.item)||{}).name||A.item):'',chips=[['item','Item',nm],['proj','Project',A.proj],['grp','Group',A.grp],['od','Director',A.od],['mon','Month',A.mon]].filter(x=>A[x[0]]!=null);
+ const nm=A.item!=null?((rowsOf(s).find(l=>ik(l)===A.item)||{}).name||A.item):'',chips=[['item','Item',nm],['proj','Project',A.proj],['vendor','Vendor',A.vendor],['grp','Group',A.grp],['od','Director',A.od],['mon','Month',A.mon]].filter(x=>A[x[0]]!=null);
  const MST=s==='Rental'?'Master Rental':s==='Owned'?'Master Owned':s==='Asset'?'Master Assets':SL[s];
+ const tpjv=srt(agg(base(s,'proj'),DIM.proj),'v')[0],todv=srt(agg(base(s,'od'),DIM.od),'v')[0];
  return`<div class="bar"><h1>${MST} &mdash; Executive Dashboard<small>${scopeLbl(1)} &middot; ${N(rows.length)} lines &middot; click a card, chart bar or table row to drill down</small></h1><button class="sm" onclick="advPdf('${s}')">&#8681; PDF</button><button class="sm" onclick="advXlsx('${s}')">&#8681; Excel (full dashboard)</button></div>
- <div class="tools"><select onchange="PSEL=this.value;draw()">${pj.map(p=>`<option ${p===PSEL?'selected':''}>${E(p)}</option>`).join('')}</select><div class="chips">${['All','Delivery open','Return open','Closed'].map(x=>`<button class="${x===SS?'on':''}" onclick="SS='${x}';draw()">${x}</button>`).join('')}</div>${chips.map(c=>`<span class="adv-chip" onclick="advSet('${c[0]}','${enc(A[c[0]])}')">${c[1]}: <b>${E(c[2])}</b> &#10005;</span>`).join('')}${chips.length?'<button class="sm dg" onclick="advClear()">Clear all</button>':''}</div>
- <div class="kp">${k('Lines',N(T.n),'var(--mu)','','advTab(\'lines\')')}${k('Distinct items',N(T.it.size),'var(--ac)','click: items','advTab(\'items\')')}${k('Projects',N(T.pj.size),'var(--gr)','click: projects','advTab(\'projects\')')}${k('Total qty',N(T.q),'var(--bl)','click: chart by qty','advMet(\'q\')')}${k('Weight (ton)',N1(T.w/1000),'var(--gr)','','')}${k('Purchase value',ab(T.v),'var(--pu)','EGP &middot; chart by value','advMet(\'v\')')}${k('Rent / month',ab(T.r),'var(--rd)','EGP &middot; chart by rent','advMet(\'r\')')}${k('Rent total',ab(T.rt),'var(--rd)','rent &times; months','')}</div>
+ <div class="tools"><select onchange="PSEL=this.value;draw()">${pj.map(p=>`<option value="${E(p)}" ${p===PSEL?'selected':''}>${E(p)}${p!=='All'&&odOfProj(p)?' \u2014 '+E(odOfProj(p)):''}</option>`).join('')}</select><div class="chips">${['All','Delivery open','Return open','Closed'].map(x=>`<button class="${x===SS?'on':''}" onclick="SS='${x}';draw()">${x}</button>`).join('')}</div>${chips.map(c=>`<span class="adv-chip" onclick="advSet('${c[0]}','${enc(A[c[0]])}')">${c[1]}: <b>${E(c[2])}</b> &#10005;</span>`).join('')}${chips.length?'<button class="sm dg" onclick="advClear()">Clear all</button>':''}</div>
+ <div class="kp">${k('Lines',N(T.n),'var(--mu)','','advTab(\'lines\')')}${k('Distinct items',N(T.it.size),'var(--ac)','click: items','advTab(\'items\')')}${k('Projects',N(T.pj.size),'var(--gr)','click: projects','advTab(\'projects\')')}${k('Total qty',N(T.q),'var(--bl)','click: chart by qty','advMet(\'q\')')}${k('Weight (ton)',N1(T.w/1000),'var(--gr)','','')}${k('Purchase value',ab(T.v),'var(--pu)','EGP &middot; chart by value','advMet(\'v\')')}${k('Rent / month',ab(T.r),'var(--rd)','EGP &middot; chart by rent','advMet(\'r\')')}${k('Rent total',ab(T.rt),'var(--rd)','rent &times; months','')}${k('Top O.D &middot; value',todv?E(todv.k):'\u2014','var(--pu)','EGP '+ab(todv?todv.v:0),todv?'advSet(\'od\',\''+enc(todv.k)+'\')':'')}${k('Top project &middot; value',tpjv?E(tpjv.k):'\u2014','var(--ac)','EGP '+ab(tpjv?tpjv.v:0),tpjv?'advSet(\'proj\',\''+enc(tpjv.k)+'\')':'')}</div>
  <div class="tools"><span class="sub">Charts &amp; bars by:</span><div class="chips">${Object.keys(MET).map(m=>`<button class="${m===A.met?'on':''}" onclick="advMet('${m}')">${MET[m][0]}</button>`).join('')}</div></div>
  <div class="adv-g" id="a-chw"><div class="adv-c"><div class="adv-t">By group</div><div class="adv-cv"><canvas id="a-c-grp"></canvas></div></div><div class="adv-c"><div class="adv-t">Top projects</div><div class="adv-cv"><canvas id="a-c-proj"></canvas></div></div><div class="adv-c"><div class="adv-t">Top items</div><div class="adv-cv"><canvas id="a-c-item"></canvas></div></div><div class="adv-c"><div class="adv-t">Trend by PR month (qty &amp; value)</div><div class="adv-cv"><canvas id="a-c-mon"></canvas></div></div></div>
  <div class="tools"><div class="chips">${[...Object.keys(TABS),'lines'].map(t=>`<button class="${A.tab===t?'on':''}" onclick="advTab('${t}')">${t==='lines'?'PR lines':TABS[t].n}</button>`).join('')}</div><input id="a-q" placeholder="Search item / project / PR..." value="${E(A.q)}" oninput="advQ(this.value)"></div><div id="a-tab">${tabHtml(s)}</div>`}
@@ -3006,6 +3008,12 @@ window.advProj=function(e,x){if(x!==undefined)e=x;const k=dec(e),s=PAGE,rs=rowsO
  modal(`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><h3>${E(k)}</h3><div class="sub">${E(rs[0].od||'')} &middot; <b>${by.length}</b> item(s) &mdash; ${SL[s]}</div></div><button class="sm" onclick="advProjXlsx('${enc(k)}')">&#8681; Excel</button><button class="sm" onclick="advSet('proj','${enc(k)}')">Filter dashboard to this project</button><button class="x" onclick="advClose()">&times;</button></div>
  <div class="kp" style="margin-top:12px">${tile('Items',by.length,'var(--ac)')}${tile('Total qty',N(T.q),'var(--bl)')}${tile('Weight (ton)',N1(T.w/1000),'var(--gr)')}${tile('Purchase value',ab(T.v),'var(--pu)')}${tile('Rent / month',ab(T.r),'var(--rd)')}${tile('PRs',T.prs.size,'var(--gr)')}</div>
  <div class="adv-cv" style="height:${Math.min(12,by.length)*26+50}px;margin-bottom:12px"><canvas id="a-mch"></canvas></div>${subTable(by,'Item',x=>lbl(x),'advItemOpen')}`);mchart(by,lbl,'#f0a500')};
+window.advVendor=function(e){const k=dec(e),s=PAGE,rs=rowsOf(s).filter(l=>DIM.vendor(l)===k);if(!rs.length)return;
+ const byPo=srt(agg(rs,DIM.po),'q'),T=tot(rs),pj=[...new Set(rs.map(l=>l.project).filter(Boolean))];
+ modal(`<div style="display:flex;gap:10px;align-items:flex-start"><div style="flex:1"><h3>${E(k)}</h3><div class="sub">Vendor &middot; <b>${byPo.length}</b> PO(s) &middot; ${pj.length} project(s) &middot; ${SL[s]}</div></div><button class="sm" onclick="advSet('vendor','${enc(k)}')">Filter dashboard to this vendor</button><button class="x" onclick="advClose()">&times;</button></div>
+ <div class="kp" style="margin-top:12px">${tile('POs',byPo.length,'var(--ac)')}${tile('Qty',N(T.q),'var(--bl)')}${tile('Purchase value',ab(T.v),'var(--pu)')}${tile('Rent / month',ab(T.r),'var(--rd)')}${tile('Projects',T.pj.size,'var(--gr)')}</div>
+ <div class="sub" style="margin:4px 0 10px">${pj.slice(0,10).map(x=>E(x)+(odOfProj(x)?' ('+E(odOfProj(x))+')':'')).join(' &middot; ')}</div>
+ ${subTable(byPo,'PO',x=>x.k)}`);};
 window.advItemOpen=function(e){window.advItem(e)};
 /* ---- Excel / PDF : same engine as the rest of the portal (navy header, amber rule, KPI line, zebra, totals, live filters, breakdown blocks) ---- */
 const today=()=>new Date().toISOString().slice(0,10),colL=n=>{let t='';while(n>0){const m=(n-1)%26;t=String.fromCharCode(65+m)+t;n=Math.floor((n-1)/26)}return t};
@@ -3027,7 +3035,7 @@ window.advXlsx=function(s){if(!engineOk())return;const rows=base(s);if(!rows.len
  const lines=rows.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||String(a.prNo).localeCompare(String(b.prNo))||a.sr-b.sr),fx=n=>N(n);
  hacBuildXlsx({title:`HAC \u00b7 SFD \u2014 ${SL[s]} Export`,sub:sc,wb,sheetName:SL[s]+' Lines',cols:LCOLS,rows:lines,kpis:[{label:'Total Qty',value:fx(T.q)},{label:'Distinct Items',value:fx(T.it.size)},{label:'Projects',value:fx(T.pj.size)},{label:'Value EGP',value:fx(T.v)},{label:'Rent / Month',value:fx(T.r)},{label:'Top Project',value:tp?tp.k+' ('+fx(tp.q)+')':'\u2014'}]},ExcelJS);
  const ridx={};LCOLS.forEach((c,j)=>{if(ridx[c.h]===undefined)ridx[c.h]=j+1});blockXl(wb.worksheets[0],LCOLS.length,2,lines.map(l=>({qty:+l.qty||0,month:mk(l),project:l.project,od:l.od,group:l.group})),{first:5,last:4+lines.length,idx:ridx});
- ['items','projects','ods','groups','months'].forEach(t=>{const d=TABS[t];hacBuildXlsx({title:`HAC \u00b7 SFD \u2014 ${SL[s]} by ${d.n.toLowerCase()}`,sub:sc,wb,sheetName:'By '+d.n,cols:xl(d),rows:srt(agg(rows,d.kf),'q')},ExcelJS)});
+ ['items','projects','ods','groups','months','vendors'].forEach(t=>{const d=TABS[t];hacBuildXlsx({title:`HAC \u00b7 SFD \u2014 ${SL[s]} by ${d.n.toLowerCase()}`,sub:sc,wb,sheetName:'By '+d.n,cols:xl(d),rows:srt(agg(rows,d.kf),'q')},ExcelJS)});
  /* Item x Project : how many of each item sits in each project */
  const its=srt(agg(rows,DIM.item),'q'),pjs=srt(agg(rows,DIM.proj),'q').map(x=>x.k),cell={};rows.forEach(l=>{const a=ik(l)+'\u0001'+DIM.proj(l);cell[a]=(cell[a]||0)+(+l.qty||0)});
  hacBuildXlsx({title:`HAC \u00b7 SFD \u2014 ${SL[s]} item \u00d7 project (qty)`,sub:sc,wb,sheetName:'Item x Project',cols:[{h:'Code',g:x=>x.code,t:'t'},{h:'Description',g:x=>x.name,t:'t'},...pjs.map(p=>({h:p,g:x=>cell[x.k+'\u0001'+p]||0,t:'z',s:true})),{h:'Total Qty',g:x=>x.q,t:'i',s:true},{h:'No. of projects',g:x=>x.pj.size,t:'i'}],rows:its},ExcelJS);
@@ -3074,13 +3082,14 @@ function cmpTabHtml(f){const q=C.q.toLowerCase();
  const a=cmpItems(f).filter(r=>!q||(r.k+r.name+Object.keys(r.pq).join(' ')).toLowerCase().includes(q));if(!a.length)return'<div class="card sub">No data for the current filters.</div>';
  return`<div class="tw"><table><tr><th>Code</th><th>Description</th><th>Where (project &times; qty)</th><th class="n" style="color:${COL.Owned}">Owned</th><th class="n" style="color:${COL.Rental}">Rental</th><th class="n">Total qty</th><th class="n">Projects</th></tr>${a.slice(0,500).map(r=>`<tr class="cl" onclick="cmpItem('${enc(r.k)}')"><td class="mu">${E(r.code)}</td><td><b>${E(r.name)}</b></td><td>${chips(r.pq,3)}</td><td class="n">${r.oq?N(r.oq)+' <span class="sub">in '+r.op+'</span>':'-'}</td><td class="n">${r.rq?N(r.rq)+' <span class="sub">in '+r.rp+'</span>':'-'}</td><td class="n"><b>${N(r.tq)}</b></td><td class="n">${r.tp}</td></tr>`).join('')}</table></div>`}
 function cmpPage(){const{all,f}=cmpData(),T={};SR3.forEach(s=>T[s]=tot(f[s]));const months=[...new Set([].concat(...SR3.map(s=>all[s].map(mk))))].sort(),ods=[...new Set([].concat(...SR3.map(s=>all[s].map(l=>l.od||'-'))))].sort(),pr=cmpProjects(f),dr=cmpOds(f),sh=pr.filter(r=>r.types.length>1).length,sv=cmpSaving(f.Rental);
+ const topOd=dr.slice().sort((a,b)=>b.cost-a.cost)[0],topPj=pr.slice().sort((a,b)=>b.cost-a.cost)[0];
  const tq=T.Owned.q+T.Rental.q,rshare=tq?Math.round(T.Rental.q/tq*100):0,heavy=pr.filter(r=>r.rq>r.oq).length;
  const side=(s,v)=>`<div style="flex:1;min-width:0"><div class="sub" style="color:${COL[s]};font-weight:700">&#9679; ${SL[s].toUpperCase()}</div><div style="font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:${COL[s]}">${v}</div></div>`,kpi=(lb,fn,on,sub)=>`<div class="k" style="cursor:pointer" onclick="${on}"><label>${lb}</label><div style="display:flex;gap:10px">${SR3.map(s=>side(s,fn(s))).join('')}</div>${sub?`<span class="sub">${sub}</span>`:''}</div>`;
  const sel=(id,lb,vals,cur)=>`<div><label>${lb}</label><select onchange="cmpSet('${id}',this.value)"><option value="all">All</option>${vals.map(v=>`<option ${v===cur?'selected':''}>${E(v)}</option>`).join('')}</select></div>`;
  if(!SR3.some(s=>all[s].length))return`<div class="bar"><h1>Compare sources<small>Owned vs Rental</small></h1></div><div class="card sub">No PR lines with a source yet.</div>`;
  return`<div class="bar"><h1>Compare sources &mdash; Owned vs Rental<small>${scopeLbl(1)} &middot; director &times; project &times; cost &middot; click a card to drill down</small></h1><button class="sm" onclick="cmpPdf()">&#8681; PDF</button><button class="sm" onclick="cmpXlsx()">&#8681; Excel</button></div>
  <div class="hd" style="margin-bottom:12px">${sel('mon','Month (PR date)',months,C.mon)}${sel('od','Director (O.D)',ods,C.od)}<div><label>&nbsp;</label><button class="sm" onclick="cmpSet('mon','all');cmpSet('od','all')">Reset</button></div></div>
- <div class="kp" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">${kpi('Quantity',s=>N(T[s].q),"cmpBreak('q')")}${kpi('Purchase value (EGP)',s=>ab(T[s].v),"cmpBreak('v')")}${kpi('Rent / month (EGP)',s=>ab(T[s].r),"cmpBreak('r')",'rental only')}${kpi('Projects',s=>N(T[s].pj.size),'cmpProjList()',N(pr.length)+' total &middot; '+N(sh)+' mixed')}${kpi('Distinct items',s=>N(T[s].it.size),"cmpTab('items')",'click: item comparison')}<div class="k" style="--c:var(--rd);cursor:pointer" onclick="cmpHeavy()"><label>Needs attention</label><div style="font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--rd)">${rshare}% rental</div><span class="sub">${N(heavy)} project(s) rent more than they own &middot; click for the list</span></div></div>
+ <div class="kp" style="grid-template-columns:repeat(auto-fit,minmax(290px,1fr))">${kpi('Quantity',s=>N(T[s].q),"cmpBreak('q')")}${kpi('Purchase value (EGP)',s=>ab(T[s].v),"cmpBreak('v')")}${kpi('Rent / month (EGP)',s=>ab(T[s].r),"cmpBreak('r')",'rental only')}${kpi('Projects',s=>N(T[s].pj.size),'cmpProjList()',N(pr.length)+' total &middot; '+N(sh)+' mixed')}${kpi('Distinct items',s=>N(T[s].it.size),"cmpTab('items')",'click: item comparison')}<div class="k" style="--c:var(--rd);cursor:pointer" onclick="cmpHeavy()"><label>Needs attention</label><div style="font-size:20px;font-weight:700;font-family:'JetBrains Mono',monospace;color:var(--rd)">${rshare}% rental</div><span class="sub">${N(heavy)} project(s) rent more than they own &middot; click for the list</span></div><div class="k" style="--c:var(--pu)"><label>Top O.D &middot; cost</label><div style="font-size:18px;font-weight:700">${topOd?E(topOd.k):'\u2014'}</div><span class="sub">${topOd?N(topOd.cost)+' EGP &middot; '+N(topOd.tq)+' pcs owned+rental':'no data'}</span></div><div class="k" style="--c:var(--ac)"><label>Top project &middot; cost</label><div style="font-size:18px;font-weight:700">${topPj?E(topPj.k):'\u2014'}</div><span class="sub">${topPj?N(topPj.cost)+' EGP &middot; '+N(topPj.tq)+' pcs owned+rental':'no data'}</span></div></div>
  <div class="bar" style="margin-top:16px"><h1 style="font-size:15px">Directors (O.D) &mdash; Owned vs Rental<small>${N(dr.length)} director(s) &middot; click a director to filter the page</small></h1></div>
  <div class="cmpg">${dr.map(cmpOcard).join('')}</div>
  <div class="bar" style="margin-top:16px"><h1 style="font-size:15px">Projects &mdash; Owned vs Rental (by quantity)<small>${N(pr.length)} project(s) &middot; ${N(sh)} mixed${pr.length>60?' &middot; top 60 shown':' &middot; click a project for its items'}</small></h1></div>
@@ -3557,7 +3566,8 @@ applySet();
 /* ================= Bulk Search: type item codes -> which project has SURPLUS, who still needs it, suggested transfers (instead of renting) ================= */
 (function(){'use strict';
 try{RO_PG.push('bulk')}catch(e){}
-var BQ='';
+var BQ='',BF={pj:'All',od:'All'};
+function bulkIn(n){return (BF.pj==='All'||n===BF.pj)&&(BF.od==='All'||(odOfProj(n)||'')===BF.od)}
 var nk=function(s){return String(s==null?'':s).toLowerCase().replace(/[^a-z0-9\u0600-\u06ff]/g,'')};
 var jq=function(s){return E(JSON.stringify(String(s==null?'':s)))};
 var UC=function(c){return String(c==null?'':c).trim().toUpperCase()};
@@ -3579,36 +3589,37 @@ function ownBal(){
 /* per item: surplus (project/PR), unmet demand (project/PR), and matched transfer suggestions */
 var CACHE=null,CKEY='';
 function data(){
- var key=(typeof VER!=='undefined'?VER:'')+':'+Object.keys(PRS||{}).length+':'+Object.keys(DL||{}).length+':'+Object.keys(LN||{}).length;
+ var key=(typeof VER!=='undefined'?VER:'')+':'+BF.pj+':'+BF.od+':'+Object.keys(PRS||{}).length+':'+Object.keys(DL||{}).length+':'+Object.keys(LN||{}).length;
  if(CACHE&&key===CKEY)return CACHE;
  var ix=idxDL(),ob=ownBal(),I={};
  var get=function(c,l){var k=UC(c),e=I[k];if(!e){var md=mdOf(c)||{};e=I[k]={code:k,sap:(l&&l.sap)||md.sap||'',name:(l&&l.name)||md.name||'',group:(l&&l.group)||md.group||'',rate:+md.ext||+md.rent||+(l&&l.rent)||0,req:0,sup:[],dem:[],sug:[],sur:0,need:0}}return e};
  Object.keys(PRS||{}).forEach(function(id){
   var p=PRS[id],al=allocPR(p,ix),g={};
+  if(!bulkIn(p.project||'-'))return;
   al.forEach(function(l){var k=UC(l.code);if(k)(g[k]=g[k]||[]).push(l)});
   Object.keys(g).forEach(function(k){
    var ls=g[k],e=get(k,ls[0]),req=ls.reduce(function(a,l){return a+(+l.qty||0)},0),bal=((ob[String(p.no).trim()]||{})[k])||0;
    e.req+=req;
    var sur=p.closed?Math.max(0,bal):Math.max(0,bal-req);
-   if(sur>0)e.sup.push({project:p.project||'-',pr:p.no,pid:p.id,bal:bal,req:req,sur:sur,closed:!!p.closed,rem:sur});
+   if(sur>0)e.sup.push({project:p.project||'-',od:p.od||odOfProj(p.project)||'',pr:p.no,pid:p.id,bal:bal,req:req,sur:sur,closed:!!p.closed,rem:sur});
    if(!p.closed){
-    var need=0,src={},mo=0;
-    ls.forEach(function(l){var s=l.src||'TBD';if(!(s==='TBD'||s==='Rental'))return;if(!(l.left>0))return;try{if(lcl(p,l,'D'))return}catch(x){}need+=l.left;src[s]=1;mo=mo||+l.mo||+p.months||1});
-    if(need>0)e.dem.push({project:p.project||'-',pr:p.no,pid:p.id,need:need,src:Object.keys(src),date:p.date||'',mo:mo||1});
+    ls.forEach(function(l){var s=l.src||'TBD';if(!(s==='TBD'||s==='Rental'))return;if(!(l.left>0))return;try{if(lcl(p,l,'D'))return}catch(x){}
+     e.dem.push({project:p.project||'-',od:p.od||odOfProj(p.project)||'',pr:p.no,pid:p.id,sr:l.sr,need:l.left,src:[s],date:p.date||'',mo:+(l.mo||p.months)||1});
+    });
    }
   });
  });
  var rq={};
  Object.keys(LN||{}).forEach(function(id){
   var l=LN[id],k=UC(l.code);if(!k)return;
-  var p=PRS[l.pr]||{},no=String(l.prNo||p.no||l.pr||'-'),e=get(k,l),kk=k+'|'+no,r=rq[kk];
-  if(!r){r=rq[kk]={code:k,project:l.project||p.project||'-',pr:no,pid:p.id||l.pr,qty:0,src:{},closed:!!p.closed,date:l.date||p.date||''};
-   var dv=((ix.dv||{})[no]||{});r.del=dv[k]!=null?dv[k]:(dv[l.code]||0);r.site=((ob[no]||{})[k])||0}
-  r.qty+=(+l.qty||0);r.src[l.src||'TBD']=1;
+  var p=PRS[l.pr]||{},proj=l.project||p.project||'-';if(!bulkIn(proj))return;
+  var no=String(l.prNo||p.no||l.pr||'-'),e=get(k,l),dv=((ix.dv||{})[no]||{}),sg={};sg[l.src||'TBD']=1;
+  rq[id]={code:k,project:proj,od:l.od||p.od||odOfProj(proj)||'',pr:no,sr:l.sr,pid:p.id||l.pr,qty:+l.qty||0,src:sg,
+   closed:!!p.closed,date:l.date||p.date||'',del:dv[k]!=null?dv[k]:(dv[l.code]||0),site:((ob[no]||{})[k])||0};
  });
  Object.keys(rq).forEach(function(kk){var r=rq[kk];I[r.code].reqd=(I[r.code].reqd||[]);I[r.code].reqd.push(r)});
  Object.keys(I).forEach(function(k){
-  var e=I[k];e.reqd=(e.reqd||[]).sort(function(a,b){return b.qty-a.qty});e.reqT=e.reqd.reduce(function(a,r){return a+r.qty},0);e.sup.sort(function(a,b){return b.sur-a.sur});e.dem.sort(function(a,b){return String(a.date).localeCompare(String(b.date))});
+  var e=I[k];e.reqd=(e.reqd||[]).sort(function(a,b){return String(a.project).localeCompare(String(b.project))||String(a.pr).localeCompare(String(b.pr))||((+a.sr||0)-(+b.sr||0))});e.reqT=e.reqd.reduce(function(a,r){return a+r.qty},0);e.sup.sort(function(a,b){return b.sur-a.sur});e.dem.sort(function(a,b){return String(a.date).localeCompare(String(b.date))||String(a.project).localeCompare(String(b.project))||((+a.sr||0)-(+b.sr||0))});
   e.sur=e.sup.reduce(function(a,s){return a+s.sur},0);e.need=e.dem.reduce(function(a,d){return a+d.need},0);
   e.dem.forEach(function(d){
    var need=d.need;d.cov=0;
@@ -3640,14 +3651,14 @@ function results(){
 var tag=function(s){return '<span class="tg '+s+'">'+E((window.SL&&SL[s])||s)+'</span>'};
 var th=function(a){return '<tr>'+a.map(function(x){return '<th'+(x[1]?' class="n"':'')+'>'+x[0]+'</th>'}).join('')+'</tr>'};
 function card(e){
- var reqd=e.reqd.length?'<table class="bkt">'+th([['Project'],['PR'],['Requested',1],['Delivered',1],['On site (ours)',1],['Source'],['PR status']])+
-  e.reqd.map(function(r){return '<tr class="cl" onclick="bulkPR('+jq(r.pid)+')"><td><b>'+E(r.project)+'</b></td><td>'+E(r.pr)+'</td><td class="n"><b>'+N(r.qty)+'</b></td><td class="n">'+N(r.del)+'</td><td class="n">'+N(r.site)+'</td><td>'+Object.keys(r.src).map(tag).join(' ')+'</td><td>'+(r.closed?'<span class="tg Closed">Closed</span>':'<span class="tg Owned">Open</span>')+'</td></tr>'}).join('')+'</table>'
+ var reqd=e.reqd.length?'<table class="bkt">'+th([['Project'],['O.D'],['PR'],['Line',1],['Requested',1],['Delivered',1],['On site (ours)',1],['Source'],['PR status']])+
+  e.reqd.map(function(r){return '<tr class="cl" onclick="bulkPR('+jq(r.pid)+')"><td><b>'+E(r.project)+'</b></td><td class="mu">'+E(r.od||'-')+'</td><td>'+E(r.pr)+'</td><td class="n">'+E(r.sr==null?'-':r.sr)+'</td><td class="n"><b>'+N(r.qty)+'</b></td><td class="n">'+N(r.del)+'</td><td class="n">'+N(r.site)+'</td><td>'+Object.keys(r.src).map(tag).join(' ')+'</td><td>'+(r.closed?'<span class="tg Closed">Closed</span>':'<span class="tg Owned">Open</span>')+'</td></tr>'}).join('')+'</table>'
   :'<div class="note">مفيش PR طالب الكود ده.</div>';
- var sup=e.sup.length?'<table class="bkt">'+th([['Project'],['PR'],['On site',1],['Required in PR',1],['Surplus',1],['PR status']])+
-  e.sup.map(function(s){return '<tr class="cl" onclick="bulkPR('+jq(s.pid)+')"><td><b>'+E(s.project)+'</b></td><td>'+E(s.pr)+'</td><td class="n">'+N(s.bal)+'</td><td class="n">'+N(s.req)+'</td><td class="n"><b style="color:var(--gr)">'+N(s.sur)+'</b></td><td>'+(s.closed?'<span class="tg Closed">Closed — idle</span>':'<span class="tg Owned">Open — over-delivered</span>')+'</td></tr>'}).join('')+'</table>'
+ var sup=e.sup.length?'<table class="bkt">'+th([['Project'],['O.D'],['PR'],['On site',1],['Required in PR',1],['Surplus',1],['PR status']])+
+  e.sup.map(function(s){return '<tr class="cl" onclick="bulkPR('+jq(s.pid)+')"><td><b>'+E(s.project)+'</b></td><td class="mu">'+E(s.od||'-')+'</td><td>'+E(s.pr)+'</td><td class="n">'+N(s.bal)+'</td><td class="n">'+N(s.req)+'</td><td class="n"><b style="color:var(--gr)">'+N(s.sur)+'</b></td><td>'+(s.closed?'<span class="tg Closed">Closed — idle</span>':'<span class="tg Owned">Open — over-delivered</span>')+'</td></tr>'}).join('')+'</table>'
   :'<div class="note">مفيش زيادة من الصنف ده في أي مشروع حاليًا.</div>';
- var dem=e.dem.length?'<table class="bkt">'+th([['Project'],['PR'],['Still to supply',1],['Source now'],['Covered by transfer',1]])+
-  e.dem.map(function(d){return '<tr class="cl" onclick="bulkPR('+jq(d.pid)+')"><td><b>'+E(d.project)+'</b></td><td>'+E(d.pr)+'</td><td class="n"><b>'+N(d.need)+'</b></td><td>'+d.src.map(tag).join(' ')+'</td><td class="n" style="color:'+(d.cov?'var(--gr)':'var(--mu)')+'">'+N(d.cov||0)+'</td></tr>'}).join('')+'</table>'
+ var dem=e.dem.length?'<table class="bkt">'+th([['Project'],['O.D'],['PR'],['Line',1],['Still to supply',1],['Source now'],['Covered by transfer',1]])+
+  e.dem.map(function(d){return '<tr class="cl" onclick="bulkPR('+jq(d.pid)+')"><td><b>'+E(d.project)+'</b></td><td class="mu">'+E(d.od||'-')+'</td><td>'+E(d.pr)+'</td><td class="n">'+E(d.sr==null?'-':d.sr)+'</td><td class="n"><b>'+N(d.need)+'</b></td><td>'+d.src.map(tag).join(' ')+'</td><td class="n" style="color:'+(d.cov?'var(--gr)':'var(--mu)')+'">'+N(d.cov||0)+'</td></tr>'}).join('')+'</table>'
   :'<div class="note">مفيش مشروع طالب الصنف ده ولسه مش متورد.</div>';
  var sg=e.sug.length?'<table class="bkt">'+th([['From (surplus)'],['To (requested)'],['Qty',1],['Now',0],['Saving EGP',1],['']])+
   e.sug.map(function(s){return '<tr><td><b>'+E(s.from)+'</b><div class="mu" style="font-size:12px">PR '+E(s.fpr)+'</div></td><td><b>'+E(s.to)+'</b><div class="mu" style="font-size:12px">PR '+E(s.tpr)+'</div></td><td class="n"><b>'+N(s.q)+'</b></td><td>'+tag(s.src)+'</td><td class="n" style="color:var(--gr)">'+(s.rate?N(s.sv):'price not recorded')+'</td><td>'+(ISADMIN?'<button class="btn sm p" onclick="mkTransfer('+jq(s.from)+','+jq(s.to)+','+jq(s.tpr)+','+jq(s.code)+','+s.q+')">Transfer</button>':'')+'</td></tr>'}).join('')+'</table>'
@@ -3676,6 +3687,7 @@ function body(){
 }
 window.bulkBody=body;
 window.bulkSet=function(v){BQ=v||'';var e=document.getElementById('bres');if(e)e.innerHTML=body()};
+window.bulkF=function(k,v){BF[k]=v||'All';CACHE=null;var e=document.getElementById('bres');if(e)e.innerHTML=body()};
 window.bulkAll=function(){BQ='';var t=document.getElementById('bq');if(t)t.value='';var e=document.getElementById('bres');if(e)e.innerHTML=body()};
 window.bulkPick=function(c){BQ=c;var t=document.getElementById('bq');if(t)t.value=c;var e=document.getElementById('bres');if(e)e.innerHTML=body()};
 window.bulkPR=function(id){try{openPR(id)}catch(e){}};
@@ -3685,9 +3697,9 @@ window.bulkXlsx=function(){
  if(!window.XLSX)return toast('Excel library did not load — check the connection');
  var S=[],Dm=[],T=[],R=[];
  rows.forEach(function(e){
-  e.reqd.forEach(function(r){R.push({Code:e.code,Description:e.name,Project:r.project,PR:r.pr,Requested:r.qty,Delivered:r.del,'On site (ours)':r.site,Source:Object.keys(r.src).join('+'),'PR status':r.closed?'Closed':'Open'})});
-  e.sup.forEach(function(s){S.push({Code:e.code,Description:e.name,Project:s.project,PR:s.pr,'On site':s.bal,'Required in PR':s.req,Surplus:s.sur,'PR status':s.closed?'Closed':'Open'})});
-  e.dem.forEach(function(d){Dm.push({Code:e.code,Description:e.name,Project:d.project,PR:d.pr,'Still to supply':d.need,Source:d.src.join('+'),'Covered by transfer':d.cov||0})});
+  e.reqd.forEach(function(r){R.push({Code:e.code,Description:e.name,Project:r.project,'O.D':r.od||'',PR:r.pr,Line:r.sr==null?'':r.sr,Requested:r.qty,Delivered:r.del,'On site (ours)':r.site,Source:Object.keys(r.src).join('+'),'PR status':r.closed?'Closed':'Open'})});
+  e.sup.forEach(function(s){S.push({Code:e.code,Description:e.name,Project:s.project,'O.D':s.od||'',PR:s.pr,'On site':s.bal,'Required in PR':s.req,Surplus:s.sur,'PR status':s.closed?'Closed':'Open'})});
+  e.dem.forEach(function(d){Dm.push({Code:e.code,Description:e.name,Project:d.project,'O.D':d.od||'',PR:d.pr,Line:d.sr==null?'':d.sr,'Still to supply':d.need,Source:d.src.join('+'),'Covered by transfer':d.cov||0})});
   e.sug.forEach(function(s){T.push({Code:e.code,Description:e.name,'From project':s.from,'From PR':s.fpr,'To project':s.to,'To PR':s.tpr,Qty:s.q,'Saving EGP':s.sv})});
  });
  var wb=XLSX.utils.book_new();
@@ -3700,7 +3712,9 @@ window.bulkXlsx=function(){
 var encTxt=function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')};
 window.bulkPage=function(){
  return '<div class="bar"><h1>Bulk Search — Surplus &amp; Transfer<small>Type one or more item codes (e.g. CU0004). For each item you see which projects have a surplus, which projects still need it (not supplied yet), and suggested transfers so you can transfer instead of renting. Surplus = idle quantity on closed PRs + quantity delivered beyond the PR requirement. Rented quantities from suppliers are not counted. Leave it empty to list every item that has a transfer opportunity.</small></h1><button class="sm" onclick="bulkXlsx()">&#8681; Excel</button><button class="sm" onclick="bulkAll()">Transfer opportunities</button></div>'+
- '<div class="hd" style="margin-bottom:10px"><div style="flex:1"><label>Item codes</label><textarea id="bq" rows="2" placeholder="CU0004&#10;CU0005, CU0006" oninput="bulkSet(this.value)" style="width:100%;font-family:\'JetBrains Mono\',monospace">'+encTxt(BQ)+'</textarea></div></div>'+
+ '<div class="hd" style="margin-bottom:10px;flex-wrap:wrap"><div style="flex:1;min-width:220px"><label>Item codes</label><textarea id="bq" rows="2" placeholder="CU0004&#10;CU0005, CU0006" oninput="bulkSet(this.value)" style="width:100%;font-family:\'JetBrains Mono\',monospace">'+encTxt(BQ)+'</textarea></div>'+
+ '<div style="min-width:210px"><label>Project</label><select onchange="bulkF(\'pj\',this.value)">'+['All'].concat(Object.keys(PRS||{}).map(function(id){return PRS[id].project||'-'}).filter(function(v,i,a){return a.indexOf(v)===i}).sort()).map(function(v){return '<option value="'+E(v)+'" '+(v===BF.pj?'selected':'')+'>'+E(v)+(v!=='All'&&odOfProj(v)?' — '+E(odOfProj(v)):'')+'</option>'}).join('')+'</select></div>'+
+ '<div style="min-width:170px"><label>O.D</label><select onchange="bulkF(\'od\',this.value)">'+['All'].concat(Object.keys(odMap()).map(function(k){return odMap()[k]}).filter(Boolean).filter(function(v,i,a){return a.indexOf(v)===i}).sort()).map(function(v){return '<option '+(v===BF.od?'selected':'')+'>'+E(v)+'</option>'}).join('')+'</select></div></div>'+
  '<div id="bres">'+body()+'</div>';
 };
 var _d=draw;
