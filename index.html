@@ -793,7 +793,10 @@ async function batch(ops,label){
 async function setCell(id,s,ph,v){const p=PRS[id];if(!p)return;
  const all={};SRC.forEach(x=>PH.forEach(h=>all[x+'_'+h]=1));const cl={...(p.cl||(p.closed?all:{}))};
  v?cl[s+'_'+ph]=1:delete cl[s+'_'+ph];
- const t=TRK[id],closed=!!(t&&t.size&&[...t].every(x=>PH.every(h=>cl[x+'_'+h])));
+ /* closed = supply (Delivery) done for every source in the PR. Opening a
+    Return cell must NOT un-close a PR that finished supply — returns are
+    processed against a closed PR. */
+ const t=TRK[id],closed=!!(t&&t.size&&[...t].every(x=>!!cl[x+'_D']));
  await batch([['s','fs_pr',id,{...p,cl,closed,closedAt:closed?(p.closedAt||Date.now()):null}]],'PR '+p.no+' · '+SL[s]+' · '+PHN[ph]+(v?' closed':' re-opened'));renderDr()}
 async function setLineSrc(id,v){const l=LN[id];if(!l)return;await batch([['s','fs_line',id,{...l,src:v}]],'item source is now '+SL[v]);renderDr()}
 async function delPR(id){const p=PRS[id];if(!p)return;const ls=Object.values(LN).filter(l=>l.pr===id);
@@ -1247,12 +1250,18 @@ function opsFor(r,pj,un){const ops=[],P=pj.name,hd={project:P,od:pj.od||'',plant
  const info=x=>{const m0=mdOf(x.code),m=m0.id?m0:null;if(!m)un.add(x.code);return{code:x.code,sap:m?m.sap:'',name:m?m.name:x.name,weight:m?m.weight||0:0,price:m?m.price||0:0,rent:m?m.rent||0:0}};
  const docOps=(id,head,items,qk)=>{Object.values(DL).filter(l=>l.doc===id).forEach(l=>ops.push(['d','fs_dline',l.id]));const ls=items.filter(x=>x[qk]>0);if(!ls.length){if(DOC[id])ops.push(['d','fs_doc',id]);return}
   ls.forEach((x,i)=>{const m=info(x);ops.push(['s','fs_dline',id+'_'+(i+1),{doc:id,sr:i+1,code:m.code,sap:m.sap,name:m.name,qty:x[qk],weight:m.weight,price:m.price,project:P}])});ops.push(['s','fs_doc',id,{...head,project:P,n:ls.length,by:'import',at:now}])};
- r.docs.forEach(d=>{if(d.own){const id=d.no;Object.values(LN).filter(l=>l.pr===id).forEach(l=>ops.push(['d','fs_line',l.id]));const rq=d.items.filter(x=>x.req>0);
+ r.docs.forEach(d=>{if(d.own){const id=d.no,ex=PRS[id];Object.values(LN).filter(l=>l.pr===id).forEach(l=>ops.push(['d','fs_line',l.id]));const rq=d.items.filter(x=>x.req>0);
     const poq={};r.docs.filter(z=>!z.own&&String(z.linked||'').trim()===String(d.no).trim()).forEach(z=>z.items.forEach(x=>{if(x.req>0)poq[x.code]=(poq[x.code]||0)+x.req}));
     {const dbpo=srcIndex().po[d.no]||{};Object.keys(dbpo).forEach(c=>{if(!poq[c])poq[c]=dbpo[c]})}
     const ownDel=d.items.reduce((a,x)=>a+(+x.del||0),0)>0;let ln=0;
     rq.forEach(x=>{const m=info(x);classifyLine(x.req,poq[x.code],ownDel).forEach(w=>{ln++;ops.push(['s','fs_line',id+'_'+ln,{pr:id,prNo:d.no,date:ymd(d.date),...hd,group:d.cat,sr:ln,code:m.code,sap:m.sap,name:m.name,src:w.src,qty:w.qty,weight:m.weight,price:m.price,rent:m.rent,by:'import',at:now}])})});
-   ops.push(['s','fs_pr',id,{no:d.no,date:ymd(d.date),...hd,group:d.cat,n:rq.length,at:now,by:'import'}]);
+   /* re-import must not wipe a PR's close state or duration — the sheet
+      carries neither: keep the Delivery-close map, the closed flag with
+      its date, and the months the form saved. syncClosed() re-derives
+      closed from the kept map against the new lines, so a new source
+      in the sheet still reopens the PR (correct: it isn't closed yet). */
+   const keep={...(ex&&ex.months?{months:ex.months}:{}),...(ex&&ex.closed?{closed:true,closedAt:ex.closedAt||now}:{}),...(ex&&ex.lc?{lc:true}:{}),...(ex&&ex.cl?{cl:ex.cl}:{})};
+   ops.push(['s','fs_pr',id,{no:d.no,date:ymd(d.date),...hd,group:d.cat,n:rq.length,at:now,by:'import',...keep}]);
    docOps('dlv_IMP-'+d.no,{type:'dlv',party:'HAC',no:'IMP-'+d.no,date:ymd(d.ld||d.date),from:'HAC Store',to:P,ref:d.no,vendor:''},d.items,'del');
    docOps('ret_IMP-'+d.no,{type:'ret',party:'HAC',no:'IMP-'+d.no,date:ymd(d.lr||d.date),from:P,to:'HAC Store',ref:d.no,vendor:''},d.items,'ret')}
   else{docOps('po_'+d.no,{type:'po',party:'HAC',no:d.no,date:ymd(d.date),from:'',to:'',ref:d.linked,vendor:d.vendor},d.items,'req');
@@ -1505,7 +1514,9 @@ const TOOLS={
    const all={};SRC.forEach(x=>PH.forEach(h=>all[x+'_'+h]=1));const cl={...(p.cl||(p.closed?all:{}))};
    const cur=!!cl[a.s+'_'+a.ph];if(cur===!!a.v)return{err:'this is already configured'};
    a.v?cl[a.s+'_'+a.ph]=1:delete cl[a.s+'_'+a.ph];
-   const t=TRK[p.id],closed=!!(t&&t.size&&[...t].every(x=>PH.every(h=>cl[x+'_'+h])));
+   /* closed = supply (Delivery) done for every source in the PR — same rule
+      as setCell: a Return cell being open never un-closes the PR. */
+   const t=TRK[p.id],closed=!!(t&&t.size&&[...t].every(x=>!!cl[x+'_D']));
    return{ops:[['s','fs_pr',p.id,{...clean(p),cl,closed,closedAt:closed?(p.closedAt||Date.now()):null}]],
     rows:[['PR',p.no],['Source',SL[a.s]],['Stage',PHN[a.ph]],['before',cur?'closed':'open'],['after',a.v?'closed':'open'],['PR status',(p.closed?'Closed':'Active')+' ← '+(closed?'Closed':'Active')]],
     warn:a.ph==='D'&&a.v?'Closing supply means the remainder is no longer counted as missing.':null,
@@ -3674,10 +3685,10 @@ function card(e){
  var kp=function(l,v,c){return '<span class="adv-pill" style="color:'+c+'">'+l+': <b>'+v+'</b></span>'};
  return '<div class="card" style="margin-bottom:14px"><div style="display:flex;gap:12px;align-items:baseline;flex-wrap:wrap;margin-bottom:8px"><b style="font-size:16px;color:var(--ac)">'+E(e.code)+'</b><span>'+E(e.name||'-')+'</span><span class="mu" style="font-size:12px">'+E(e.sap||'')+' '+E(e.group||'')+'</span></div>'+
   '<div style="margin-bottom:10px">'+kp('Surplus in projects',N(e.sur),'var(--gr)')+kp('Still to supply',N(e.need),'var(--rd)')+kp('Can be covered by transfer',N(e.cover),'var(--bl)')+(e.save?kp('Saving EGP',N(e.save),'var(--gr)'):'')+'</div>'+
-  '<div style="font-weight:700;margin:8px 0 4px">مطلوب في (كل المشاريع اللي طالبته) — إجمالي '+N(e.reqT)+'</div><div class="tw bktw">'+reqd+'</div>'+
-  '<div style="font-weight:700;margin:12px 0 4px">فيه زيادة في</div><div class="tw bktw">'+sup+'</div>'+
+  '<div style="font-weight:700;margin:8px 0 4px">فيه زيادة في</div><div class="tw bktw">'+sup+'</div>'+
+  '<div style="font-weight:700;margin:12px 0 4px">تحويلات مقترحة (بدل الإيجار)</div><div class="tw bktw">'+sg+'</div>'+
   '<div style="font-weight:700;margin:12px 0 4px">طالبه ولسه مش متورد</div><div class="tw bktw">'+dem+'</div>'+
-  '<div style="font-weight:700;margin:12px 0 4px">تحويلات مقترحة (بدل الإيجار)</div><div class="tw bktw">'+sg+'</div></div>';
+  '<div style="font-weight:700;margin:12px 0 4px">مطلوب في (كل المشاريع اللي طالبته) — إجمالي '+N(e.reqT)+'</div><div class="tw bktw">'+reqd+'</div></div>';
 }
 function body(){
  var r=results(),rows=r.rows,sur=0,need=0,cov=0,sv=0;
@@ -3690,21 +3701,19 @@ function body(){
   /* one row per (item, PR): surplus is that item's surplus in that PR only.
      Never a total across the PR's items, never a total across PRs. A row
      exists only because this specific code has surplus > 0 in this PR
-     (e.sup entries are built per PR+code in data()). Still to supply is
-     this code's unmet demand in OTHER projects (transfers never stay in
-     the same project); Can transfer / Saving count only the suggested
-     transfers that start from this PR. */
+     (e.sup entries are built per PR+code in data()). Can transfer / Saving
+     count only the suggested transfers that start from this PR. No demand
+     column: the user opens the item FROM a demand he already knows. */
   var srows=[];
   rows.forEach(function(e){
    e.sup.forEach(function(s){
-    var cov=0,sv=0,needOther=0;
+    var cov=0,sv=0;
     e.sug.forEach(function(g){if(String(g.fpr)===String(s.pr)){cov+=g.q;sv+=g.sv}});
-    e.dem.forEach(function(d){if(d.project!==s.project)needOther+=d.need});
-    srows.push({e:e,s:s,cov:cov,sv:sv,needOther:needOther});
+    srows.push({e:e,s:s,cov:cov,sv:sv});
    });
   });
-  out=srows.length?'<div class="note">أصناف فيها زيادة في مشروع وطلب لسه مش متورد في مشروع تاني — دوس على الصنف تشوف التفاصيل.</div><div class="tw bktw"><table class="bkt">'+th([['Code'],['Description'],['Project'],['PR'],['Surplus',1],['Still to supply',1],['Can transfer',1],['Saving EGP',1]])+
-   srows.slice(0,300).map(function(r){return '<tr class="cl" onclick="bulkPick('+jq(r.e.code)+')"><td><b>'+E(r.e.code)+'</b></td><td>'+E(r.e.name||'-')+'</td><td><b>'+E(r.s.project)+'</b></td><td>'+E(r.s.pr)+'</td><td class="n"><b style="color:var(--gr)">'+N(r.s.sur)+'</b></td><td class="n"><b style="color:var(--rd)">'+N(r.needOther)+'</b></td><td class="n">'+N(r.cov)+'</td><td class="n">'+(r.sv?N(r.sv):'-')+'</td></tr>'}).join('')+'</table></div>'
+  out=srows.length?'<div class="note">أصناف فيها زيادة في مشروع وطلب لسه مش متورد في مشروع تاني — دوس على الصنف تشوف التفاصيل.</div><div class="tw bktw"><table class="bkt">'+th([['Code'],['Description'],['Project'],['PR'],['Surplus',1],['Can transfer',1],['Saving EGP',1]])+
+   srows.slice(0,300).map(function(r){return '<tr class="cl" onclick="bulkPick('+jq(r.e.code)+')"><td><b>'+E(r.e.code)+'</b></td><td>'+E(r.e.name||'-')+'</td><td><b>'+E(r.s.project)+'</b></td><td>'+E(r.s.pr)+'</td><td class="n"><b style="color:var(--gr)">'+N(r.s.sur)+'</b></td><td class="n">'+N(r.cov)+'</td><td class="n">'+(r.sv?N(r.sv):'-')+'</td></tr>'}).join('')+'</table></div>'
    :'<div class="card sub">مفيش حاليًا صنف فيه زيادة في مشروع وطلب في مشروع تاني. اكتب كود صنف فوق (مثلاً CU0004) تشوف حالته.</div>';
  }else out=rows.length?rows.slice(0,40).map(card).join(''):'<div class="card sub">No item matches these codes.</div>';
  return kp+ms+out;
