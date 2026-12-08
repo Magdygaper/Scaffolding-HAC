@@ -3687,8 +3687,24 @@ function body(){
  var ms=r.miss.length?'<div class="note" style="color:var(--rd)">Not found: '+r.miss.slice(0,40).map(E).join(', ')+(r.miss.length>40?' +'+(r.miss.length-40):'')+'</div>':'';
  var out;
  if(r.all){
-  out=rows.length?'<div class="note">أصناف فيها زيادة في مشروع وطلب لسه مش متورد في مشروع تاني — دوس على الصنف تشوف التفاصيل.</div><div class="tw bktw"><table class="bkt">'+th([['Code'],['Description'],['Surplus',1],['Still to supply',1],['Can transfer',1],['Saving EGP',1],['Surplus in']])+
-   rows.slice(0,300).map(function(e){return '<tr class="cl" onclick="bulkPick('+jq(e.code)+')"><td><b>'+E(e.code)+'</b></td><td>'+E(e.name||'-')+'</td><td class="n"><b style="color:var(--gr)">'+N(e.sur)+'</b></td><td class="n"><b style="color:var(--rd)">'+N(e.need)+'</b></td><td class="n">'+N(e.cover)+'</td><td class="n">'+(e.save?N(e.save):'-')+'</td><td>'+e.sup.slice(0,3).map(function(s){return '<span class="adv-pill">'+E(s.project)+' <b>'+N(s.sur)+'</b></span>'}).join(' ')+'</td></tr>'}).join('')+'</table></div>'
+  /* one row per (item, PR): surplus is that item's surplus in that PR only.
+     Never a total across the PR's items, never a total across PRs. A row
+     exists only because this specific code has surplus > 0 in this PR
+     (e.sup entries are built per PR+code in data()). Still to supply is
+     this code's unmet demand in OTHER projects (transfers never stay in
+     the same project); Can transfer / Saving count only the suggested
+     transfers that start from this PR. */
+  var srows=[];
+  rows.forEach(function(e){
+   e.sup.forEach(function(s){
+    var cov=0,sv=0,needOther=0;
+    e.sug.forEach(function(g){if(String(g.fpr)===String(s.pr)){cov+=g.q;sv+=g.sv}});
+    e.dem.forEach(function(d){if(d.project!==s.project)needOther+=d.need});
+    srows.push({e:e,s:s,cov:cov,sv:sv,needOther:needOther});
+   });
+  });
+  out=srows.length?'<div class="note">أصناف فيها زيادة في مشروع وطلب لسه مش متورد في مشروع تاني — دوس على الصنف تشوف التفاصيل.</div><div class="tw bktw"><table class="bkt">'+th([['Code'],['Description'],['Project'],['PR'],['Surplus',1],['Still to supply',1],['Can transfer',1],['Saving EGP',1]])+
+   srows.slice(0,300).map(function(r){return '<tr class="cl" onclick="bulkPick('+jq(r.e.code)+')"><td><b>'+E(r.e.code)+'</b></td><td>'+E(r.e.name||'-')+'</td><td><b>'+E(r.s.project)+'</b></td><td>'+E(r.s.pr)+'</td><td class="n"><b style="color:var(--gr)">'+N(r.s.sur)+'</b></td><td class="n"><b style="color:var(--rd)">'+N(r.needOther)+'</b></td><td class="n">'+N(r.cov)+'</td><td class="n">'+(r.sv?N(r.sv):'-')+'</td></tr>'}).join('')+'</table></div>'
    :'<div class="card sub">مفيش حاليًا صنف فيه زيادة في مشروع وطلب في مشروع تاني. اكتب كود صنف فوق (مثلاً CU0004) تشوف حالته.</div>';
  }else out=rows.length?rows.slice(0,40).map(card).join(''):'<div class="card sub">No item matches these codes.</div>';
  return kp+ms+out;
